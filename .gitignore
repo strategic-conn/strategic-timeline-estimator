@@ -44,3 +44,10 @@ next-env.d.ts
 e2e/.auth/
 playwright-report/
 test-results/
+
+# Esther face sources (12 MB PNGs; the app uses public/esther/*.webp)
+/design/
+
+# client documents used for testing (names, prices) - never commit
+docs/*.xlsx
+docs/*-testing.pdf

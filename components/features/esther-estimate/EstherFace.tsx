@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Esther's face, animated by swapping stacked frames (public/esther/*.webp,
- * 256px; sources in design/esther/). Each mood plays base → in-between →
+ * 256px; PNG sources in design/esther/, kept out of git). Each mood plays base → in-between →
  * main and holds; idle blinks, thinking glances back at you now and then.
  * Reduced motion shows the main frame only.
  */

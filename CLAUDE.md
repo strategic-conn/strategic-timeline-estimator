@@ -955,7 +955,7 @@ in one dialog, **nothing written until the end**:
     stood for HER: chooser card, dialog title (`sorry` on an error), chat
     bubbles (`ask` on a question, `success` on the review), the loading orb
     (`think`) and the draft card (`success` once reviewed). Stacked 256px
-    WebP frames in `public/esther/` (sources: `design/esther/*.png`),
+    WebP frames in `public/esther/` (PNG sources in `design/esther/`, kept out of git),
     swapped on a timer (`MOODS`: base → in-between → main, idle blinks);
     reduced motion shows the resting frame. Buttons and the ✨ line tag stay
     sparkles. A new frame = a file + a `MOODS` step; the spec checks every
