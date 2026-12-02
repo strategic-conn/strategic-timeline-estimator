@@ -217,7 +217,7 @@ test.describe("rules (pure)", () => {
     expect(lines.some((l) => l.esther_note === "dropped")).toBe(false);
   });
 
-  test("PM and QA are added like Before you send's fixes — topped up when Esther has some already", () => {
+  test("PM and QA are added like Before you send's fixes — only when Esther wrote none of that role", () => {
     const lines = linesFromDraft(DRAFT, "wordpress");
     const pm = lines.find((l) => l.responsible === "Project Manager")!;
     const qa = lines.find((l) => l.responsible === "QA Tester")!;
@@ -232,13 +232,9 @@ test.describe("rules (pure)", () => {
         { ...DRAFT, lines: [...DRAFT.lines, { ...DRAFT.lines[1], title: "Payment testing", responsible: "QA Tester", base_hours }] },
         "wordpress",
       ).filter((l) => l.responsible === "QA Tester");
-    // Enough testing already: nothing added.
+    // Esther's own testing (the team's rounds) is all the testing: nothing added, however small.
     expect(qaLine(400)).toHaveLength(1);
-    // A small specific test no longer cancels the share: topped up to 20 %.
-    const small = qaLine(1);
-    expect(small).toHaveLength(2);
-    const target = Math.round((build + 1) * 0.2 * 2) / 2;
-    expect(small.reduce((s, l) => s + l.hours, 0)).toBeCloseTo(target, 0);
+    expect(qaLine(1)).toHaveLength(1);
   });
 
   test("requirements no line covers are reported; answers map onto the schedule and context", () => {

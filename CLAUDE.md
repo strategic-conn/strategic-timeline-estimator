@@ -993,12 +993,13 @@ line covers are kept as `context.esther.uncovered`.
    her Tile calculator draft with the developer's spreadsheet. Her prompt now
    puts the team's past estimates FIRST (breakdown, which setup / testing /
    fixing rounds they include, hours), then the catalog. Setup rows depend on
-   the job: a new site gets the catalog's standard ones, while a plugin or
-   feature on an existing site gets only what similar past estimates include.
+   the past estimates, new site or not (the team leaves hosting / domain / SSL
+   / deploy out, 2026-12-03: they added 15 h to a 42 h booking site); the
+   catalog's standard ones only with no past estimates to go by.
    A custom line is always **Basic** (her hours already hold the complexity;
-   "advanced" turned 8 h into 12 h). PM / QA are **topped up** to 10 % / 20 %
-   of the build, not skipped, so one 3 h test line no longer cancels the QA
-   share.
+   "advanced" turned 8 h into 12 h). PM / QA lines are added only when she
+   wrote none of that role — her testing follows the team's rounds (a 20 %
+   top-up added 9 h on top of a sheet's 3 h testing + 3 h troubleshooting).
 
 **In the editor:** the Line items tab's **"Drafted by Esther"** card
 (`EstherDraftCard`, rearranged 2026-11-24 around what the reviewer must DO):

@@ -93,18 +93,18 @@ export function linesFromDraft(
   }
 
   // PM and QA time, sized like the add-ons they replace (10 % / 20 % of the
-  // build). Esther's own lines of that role count towards it: one 3 h
-  // "accuracy testing" line used to cancel the whole QA share.
+  // build) — only when Esther wrote no line of that role. When she did, she
+  // followed the team's own testing rounds; topping them up to 20 % added 9 h
+  // on top of a dev sheet's 3 h testing + 3 h troubleshooting.
   const asItems = lines as ProposalLineItem[];
-  const topUps: [ProposalLineItem["responsible"], string][] = [
+  const roleLines: [ProposalLineItem["responsible"], string][] = [
     ["Project Manager", "Meetings, planning and client updates: 10% of the build hours."],
     ["QA Tester", "Testing before launch: 20% of the build hours, split into a test task after each build task."],
   ];
-  for (const [role, note] of topUps) {
+  for (const [role, note] of roleLines) {
+    if (asItems.some((li) => li.responsible === role)) continue;
     const add = missingRoleLine(asItems, role as "Project Manager" | "QA Tester");
-    const have = asItems.filter((li) => li.responsible === role).reduce((s, li) => s + li.hours, 0);
-    const base_hours = Math.round(((add.base_hours ?? 1) - have) * 2) / 2;
-    if (base_hours < 1) continue;
+    const base_hours = add.base_hours ?? 1;
     lines.push({
       title: add.title ?? "",
       module: null,
