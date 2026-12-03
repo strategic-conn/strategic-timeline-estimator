@@ -1000,6 +1000,9 @@ line covers are kept as `context.esther.uncovered`.
    "advanced" turned 8 h into 12 h). PM / QA lines are added only when she
    wrote none of that role — her testing follows the team's rounds (a 20 %
    top-up added 9 h on top of a sheet's 3 h testing + 3 h troubleshooting).
+   Her testing copies the ONE most similar past estimate's lines, scaled —
+   never a mix of rounds from several (2026-12-03: an example list of five
+   rounds in the prompt made her stack 13.5 h against a sheet's 2 h).
 
 **In the editor:** the Line items tab's **"Drafted by Esther"** card
 (`EstherDraftCard`, rearranged 2026-11-24 around what the reviewer must DO):
