@@ -1003,6 +1003,10 @@ line covers are kept as `context.esther.uncovered`.
    Her testing copies the ONE most similar past estimate's lines, scaled —
    never a mix of rounds from several (2026-12-03: an example list of five
    rounds in the prompt made her stack 13.5 h against a sheet's 2 h).
+   On a change job to an existing site, changing a setting's value is 0.25 h
+   and a new rule is a custom line of a few hours, never a catalog plugin row
+   (2026-12-04: an 8 h "Advanced Pricing Rules" row stood in for the team's 4 h
+   of custom code).
 
 **In the editor:** the Line items tab's **"Drafted by Esther"** card
 (`EstherDraftCard`, rearranged 2026-11-24 around what the reviewer must DO):
