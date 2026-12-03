@@ -197,8 +197,8 @@ test.describe("rules (pure)", () => {
     });
     const custom = lines.find((l) => l.title.startsWith("Cake order form"))!;
     // Asked "advanced", kept basic: Esther's own hours already hold the complexity.
-    expect(custom).toMatchObject({ catalog_id: null, base_hours: 7.5, tier: "basic", hours_confirmed: false });
-    expect(custom.hours).toBe(7.5);
+    expect(custom).toMatchObject({ catalog_id: null, base_hours: 7.25, tier: "basic", hours_confirmed: false });
+    expect(custom.hours).toBe(7.25); // quarter hours
   });
 
   test("an id the platform doesn't have becomes a custom line; blank titles and wild numbers are tamed", () => {

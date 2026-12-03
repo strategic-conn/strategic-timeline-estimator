@@ -35,9 +35,9 @@ export type EstherLine = Omit<ProposalLineItem, "id" | "rate">;
 const MAX_LINES = 150;
 const clampInt = (n: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
-/** Half-hour steps, 0.5–400 h per unit. */
+/** Quarter-hour steps, 0.25–400 h per unit — the team sizes product entry at a quarter hour each. */
 const clampHours = (n: number) =>
-  Math.min(400, Math.max(0.5, Math.round((Number.isFinite(n) ? n : 1) * 2) / 2));
+  Math.min(400, Math.max(0.25, Math.round((Number.isFinite(n) ? n : 1) * 4) / 4));
 const tidy = (s: string, max: number) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
 export function linesFromDraft(

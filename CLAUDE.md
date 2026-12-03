@@ -985,7 +985,7 @@ in one dialog, **nothing written until the end**:
 **Nothing Claude returns is trusted beyond its shape** (`lib/esther/estimate/build.ts`,
 pure): a catalog line takes name, module, hours and role FROM THE CATALOG; an
 id the platform doesn't have becomes a custom line; custom hours are clamped
-(0.5–400, half hours) and the line starts `hours_confirmed: false`, so it gets
+(0.25–400, quarter hours — product entry is ~0.25 h each) and the line starts `hours_confirmed: false`, so it gets
 the usual "Hours to confirm with a developer" tag; PM and QA lines come from
 `missingRoleLine` (Before you send's sizing), not the model. Requirements no
 line covers are kept as `context.esther.uncovered`.
