@@ -82,6 +82,13 @@ test.describe("rules (pure)", () => {
     expect(pickReferences([], "wordpress", "x")).toEqual([]);
   });
 
+  test("with nothing on the platform, the closest upload from any platform is used", () => {
+    const woo = ref({ platform: "wordpress", lines: [{ title: "Shop page and product page", phase: "", hours: 4, quantity: 1, role: "IT" }] });
+    const fixes = [1, 2, 3].map((i) => ref({ platform: null, created_at: `2026-0${i}-01T00:00:00Z` }));
+    const picked = pickReferences([woo, ...fixes], "shopify", "Shop page and a product page template");
+    expect(picked[0]).toBe(woo);
+  });
+
   test("the prompt numbers uploads and never shows their titles", () => {
     const r = ref({ title: "Secret Client Co", summary: "A site.", lines: [{ title: "Homepage", phase: "Pages", hours: 4, quantity: 2, role: "IT" }] });
     const p = referencesPrompt([r]);

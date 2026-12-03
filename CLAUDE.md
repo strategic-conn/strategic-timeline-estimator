@@ -1093,7 +1093,9 @@ name in it; `referenceFromExtract` (`lib/esther/estimate/references.ts`, pure)
 removes those names, emails, sites and phones with the same `anonymize`,
 clamps hours to quarter hours (≤ 2000) and drops subtotal/empty rows. The file
 itself is never stored. Every draft adds the **3 most similar** uploads
-(`pickReferences`: same platform or none stated, `rankByWords` — the same
+(`pickReferences`: same platform or none stated — or, when NO upload is on
+this platform, any platform, since the team's WooCommerce shop sizing beats the
+catalog for a Shopify shop; `rankByWords` — the same
 matcher as the approved estimates) as a numbered, untitled prompt section
 (`referencesPrompt`); the draft card says "+ N uploaded past estimates"
 (`context.esther.references_used`). A missing table (0055 not applied) reads as
