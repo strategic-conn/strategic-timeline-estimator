@@ -2478,6 +2478,10 @@ Their expected results were produced by driving the real demo app in a browser (
  - **One 9-person team, two places:** `lib/dummy/tasks.data.ts` (demo) and `scripts/seed-dev-team.mjs`
    (live, `@example.com` addresses with `email_notifications` off so nothing bounces). Change both.
    Nobody holds a Project Manager key on purpose, so planning tasks stay unassigned.
+ - **Live was cleaned for real users on 2026-12-08**: the 9 fake developers and every test
+   project / estimate / notification were deleted (backup:
+   `Documents/strategic-estimator-backups/2026-12-08-before-cleanup`). Don't re-run
+   `seed-dev-team.mjs` against the live project; use demo mode for these guides.
  - **Demo team edits don't survive a reload** (`team-store` isn't persisted). Hours and skills do.
  - **Demo deleting a project also deletes its tasks and sprints**, as Postgres does on live. They used
    to stay behind, counting as open work and booked hours for the planner.
