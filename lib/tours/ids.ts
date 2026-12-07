@@ -112,6 +112,7 @@ export const TOUR_TARGETS = [
   "settings.tabs",
   "settings.profile",
   "settings.avatar",
+  "settings.hours",
   "settings.skills",
   "settings.timeoff",
   "settings.request-timeoff",

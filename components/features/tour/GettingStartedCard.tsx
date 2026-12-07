@@ -30,6 +30,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { useProjectsStore } from "@/store/projects-store";
 import { useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import { useTasksDataStore } from "@/store/tasks-store";
+import { useMemberSkills, useMemberSkillsStore } from "@/store/member-skills-store";
 import { useTeamStore } from "@/store/team-store";
 import { useTourStore } from "@/store/tour-store";
 import { useWeeklyCapacityStore } from "@/store/weekly-capacity-store";
@@ -114,6 +115,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
   const teamLoaded = useTeamStore((s) => s.loaded);
   const capacity = useWeeklyCapacityStore((s) => s.overrides);
   const capacityLoaded = useWeeklyCapacityStore((s) => s.loaded);
+  const skillsLoaded = useMemberSkillsStore((s) => s.loaded);
+  const skillCount = useMemberSkills(userId).length;
 
   const mine = React.useMemo(() => {
     let accepted = 0;
@@ -155,6 +158,7 @@ export function GettingStartedCard({ className }: { className?: string }) {
         progress,
         hasAvatar: Boolean(user.avatar_url),
         hasWeeklyHours: capacityLoaded ? userId in capacity : null,
+        hasSkills: skillsLoaded ? skillCount > 0 : null,
         assignments: tasksLoaded ? { accepted: mine.accepted, pending: mine.pending } : null,
         loggedAny,
         firstAcceptedTaskHref: mine.firstAcceptedHref,
@@ -176,6 +180,8 @@ export function GettingStartedCard({ className }: { className?: string }) {
       progress,
       capacityLoaded,
       capacity,
+      skillsLoaded,
+      skillCount,
       userId,
       tasksLoaded,
       mine,

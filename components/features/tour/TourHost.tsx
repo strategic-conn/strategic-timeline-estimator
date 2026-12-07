@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Sparkles, UserRoundCog } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PROFILE_SETUP_ID } from "@/lib/tours/checklist";
 import { isTourRunning, pageTourFor, stopTour } from "@/lib/tours/run";
 import { tourById } from "@/lib/tours/tours";
 import { useAuthStore } from "@/store/auth-store";
@@ -56,11 +57,24 @@ export function TourHost() {
   const welcomeDeferred = useTourStore((s) => s.welcomeDeferred);
   const deferWelcome = useTourStore((s) => s.deferWelcome);
   const active = useTourStore((s) => s.active);
+  const setupDeferred = useTourStore((s) => s.setupDeferred);
+  const deferSetup = useTourStore((s) => s.deferSetup);
+  const router = useRouter();
 
   const welcomeSeen = Boolean(progress?.welcome);
+  // Newcomers set up their profile first (skills, hours…), then get the tour.
+  const setupAnswered = Boolean(progress?.[PROFILE_SETUP_ID]) || setupDeferred;
+  const showSetup =
+    isNew === true &&
+    progress != null &&
+    !setupAnswered &&
+    pathname === "/dashboard" &&
+    !active &&
+    !pending;
   const showWelcome =
     isNew === true &&
     progress != null &&
+    setupAnswered &&
     !welcomeSeen &&
     !welcomeDeferred &&
     pathname === "/dashboard" &&
@@ -138,6 +152,40 @@ export function TourHost() {
   };
 
   return (
+    <>
+    <Dialog
+      open={showSetup}
+      onOpenChange={(open) => {
+        if (!open) deferSetup();
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-primary/12 text-primary">
+            <UserRoundCog className="size-5" aria-hidden />
+          </div>
+          <DialogTitle>Welcome, {firstName}. Let&apos;s set up your profile</DialogTitle>
+          <DialogDescription>
+            About two minutes: your photo, what you work with, and the hours you
+            have each week. Coordinators use it to give you the right work.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={deferSetup}>
+            Later
+          </Button>
+          <Button
+            type="button"
+            onClick={() => {
+              deferSetup(); // closes the dialog; Finish on /setup records it
+              router.push("/setup");
+            }}
+          >
+            Set up my profile
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     <Dialog
       open={showWelcome}
       onOpenChange={(open) => {
@@ -179,5 +227,6 @@ export function TourHost() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

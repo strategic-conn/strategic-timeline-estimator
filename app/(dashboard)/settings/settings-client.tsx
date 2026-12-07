@@ -11,6 +11,7 @@ import { WorkspacePageHeader } from "@/components/layouts/workspace-page-header"
 import { AdminTeamTimeOffSection } from "@/components/features/settings/AdminTeamTimeOffSection";
 import { EmailNotificationsCard } from "@/components/features/settings/EmailNotificationsCard";
 import { ProfileForm } from "@/components/features/settings/ProfileForm";
+import { WeeklyHoursCard } from "@/components/features/settings/WeeklyHoursCard";
 import { TwoFactorCard } from "@/components/features/settings/TwoFactorCard";
 import { TimeOffSettingsSection } from "@/components/features/settings/TimeOffSettingsSection";
 import { ZohoConnectionCard } from "@/components/features/settings/ZohoConnectionCard";
@@ -106,6 +107,7 @@ export function SettingsClient({ requestedTab }: { requestedTab?: string }) {
           {...tourAnchor("settings.profile")}
         >
           <ProfileForm />
+          <WeeklyHoursCard />
           <EmailNotificationsCard />
           <TourSettingsCard />
         </TabsContent>

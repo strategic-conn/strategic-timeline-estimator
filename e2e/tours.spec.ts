@@ -356,8 +356,24 @@ test.describe("newcomer", () => {
       await p.getByRole("button", { name: /sign in/i }).click();
       await p.waitForURL(/\/dashboard/, { timeout: 30_000 });
 
-      // ── Welcome dialog, once. ──
-      const dialog = p.getByRole("dialog", { name: /^Welcome/ });
+      // ── First: set up your profile. Finish would bell the real admins, so
+      //    that one write is answered here and never reaches the database. ──
+      await ctx.route("**/rest/v1/notifications**", (r) =>
+        r.request().method() === "GET"
+          ? r.continue()
+          : r.fulfill({ status: 201, contentType: "application/json", body: "[]" }),
+      );
+      const setup = p.getByRole("dialog", { name: /set up your profile/i });
+      await expect(setup).toBeVisible({ timeout: 20_000 });
+      await setup.getByRole("button", { name: "Set up my profile" }).click();
+      await p.waitForURL("**/setup");
+      await waitForApp(p);
+      await p.getByRole("button", { name: "Finish setup" }).click();
+      await p.waitForURL("**/dashboard");
+      await expect.poll(async () => (await progress()).find((r) => r.tour_id === "profile-setup")?.status).toBe("completed");
+
+      // ── Then the welcome dialog, once. ──
+      const dialog = p.getByRole("dialog", { name: /^Welcome, [^.]*$/ });
       await expect(dialog).toBeVisible({ timeout: 20_000 });
       await inViewport(p, '[role="dialog"]');
       await dialog.getByRole("button", { name: "Start the tour" }).click();
@@ -392,10 +408,11 @@ test.describe("newcomer", () => {
       await p.waitForTimeout(4000);
       await expect(p.getByText("Protect your account")).toHaveCount(0);
 
-      // ── Checklist: welcome done, 2FA + photo to do, the rest N/A for a new member. ──
+      // ── Checklist: welcome + hours done (Finish saved them), 2FA, photo and
+      //    skills to do, the rest N/A for a new member. ──
       const card = p.locator('[data-tour="dashboard.checklist"]');
       await expect(card).toBeVisible({ timeout: 15_000 });
-      await expect(card).toContainText("1 of 3 done");
+      await expect(card).toContainText("2 of 5 done");
       await expect(card.getByText("Nothing assigned to you yet")).toBeVisible();
       expect(await hasHorizontalScroll(p)).toBe(false);
 
@@ -445,6 +462,7 @@ test.describe("checklist rules (pure)", () => {
     progress: {},
     hasAvatar: false,
     hasWeeklyHours: false,
+    hasSkills: false,
     assignments: { accepted: 0, pending: 0 },
     loggedAny: false,
     firstAcceptedTaskHref: null,
@@ -477,9 +495,14 @@ test.describe("checklist rules (pure)", () => {
     expect(state(base({ assignments: { accepted: 1, pending: 0 } }), "log-hours")).toBe("todo");
     expect(state(base({ assignments: { accepted: 1, pending: 0 }, loggedAny: true }), "log-hours")).toBe("done");
 
+    // Everyone who can be given work sets their skills and hours.
+    expect(state(base(), "skills")).toBe("todo");
+    expect(state(base({ hasSkills: true }), "skills")).toBe("done");
+    expect(state(base({ hasSkills: null }), "skills")).toBe("unknown");
+    expect(state(base(), "weekly-hours")).toBe("todo");
+    expect(state(base({ hasWeeklyHours: true }), "weekly-hours")).toBe("done");
+
     const mgr = { role: "manager" as const, canCreateProject: true, canExportProposals: true };
-    expect(state(base(mgr), "weekly-hours")).toBe("todo");
-    expect(state(base({ ...mgr, hasWeeklyHours: true }), "weekly-hours")).toBe("done");
     expect(state(base(mgr), "project")).toBe("todo");
     expect(state(base({ ...mgr, ownsProject: true }), "project")).toBe("done");
     expect(state(base(mgr), "estimate")).toBe("todo");
@@ -496,19 +519,30 @@ test.describe("checklist rules (pure)", () => {
   });
 
   test("items follow role and page access", () => {
-    expect(ids(base())).toEqual(["welcome", "two-factor", "photo", "respond", "log-hours"]);
+    expect(ids(base())).toEqual(["welcome", "two-factor", "photo", "skills", "weekly-hours", "respond", "log-hours"]);
     expect(ids(base({ role: "viewer" }))).toEqual(["welcome", "two-factor", "photo", "timeline"]);
     expect(ids(base({ role: "manager", canCreateProject: true, canExportProposals: true }))).toEqual([
       "welcome",
       "two-factor",
       "photo",
+      "skills",
       "weekly-hours",
       "project",
       "estimate",
     ]);
     expect(
       ids(base({ role: "admin", canCreateProject: true, canExportProposals: true, canManageTeam: true })),
-    ).toEqual(["welcome", "two-factor", "photo", "weekly-hours", "project", "estimate", "invite", "zoho"]);
+    ).toEqual([
+      "welcome",
+      "two-factor",
+      "photo",
+      "skills",
+      "weekly-hours",
+      "project",
+      "estimate",
+      "invite",
+      "zoho",
+    ]);
     // Two-factor: ticks itself, and demo mode (no auth server) has no item.
     expect(state(base({ hasTwoFactor: true }), "two-factor")).toBe("done");
     expect(state(base({ hasTwoFactor: null }), "two-factor")).toBe("unknown");
@@ -525,9 +559,9 @@ test.describe("checklist rules (pure)", () => {
 
   test("N/A never blocks 100%, unknown holds it back", () => {
     const at = new Date().toISOString();
-    const done = base({ hasAvatar: true, progress: { welcome: { version: 1, status: "completed", at } } });
+    const done = base({ hasAvatar: true, hasSkills: true, hasWeeklyHours: true, progress: { welcome: { version: 1, status: "completed", at } } });
     const doneAll = { ...done, hasTwoFactor: true };
-    expect(checklistProgress(checklistItems(doneAll))).toEqual({ done: 3, total: 3, ready: true, complete: true });
+    expect(checklistProgress(checklistItems(doneAll))).toEqual({ done: 5, total: 5, ready: true, complete: true });
     expect(checklistProgress(checklistItems(done)).complete).toBe(false); // 2FA still to do
     const loading = base({ assignments: null });
     expect(checklistProgress(checklistItems(loading)).ready).toBe(false);

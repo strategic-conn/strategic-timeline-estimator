@@ -30,6 +30,8 @@ type TourState = {
   pending: PendingTour | null;
   /** Not persisted: "Later" on the welcome dialog — ask again next visit. */
   welcomeDeferred: boolean;
+  /** Not persisted: "Later" on profile setup — ask again next visit. */
+  setupDeferred: boolean;
   /**
    * Not persisted: the checklist was reopened from the Help menu, so it shows
    * this session even for an existing user or after it was dismissed.
@@ -45,6 +47,7 @@ type TourState = {
   setActive: (tourId: string | null) => void;
   setPending: (pending: PendingTour | null) => void;
   deferWelcome: () => void;
+  deferSetup: () => void;
   openChecklist: () => void;
   closeChecklist: () => void;
 };
@@ -71,6 +74,7 @@ export const useTourStore = create<TourState>()(
       active: null,
       pending: null,
       welcomeDeferred: false,
+      setupDeferred: false,
       checklistOpen: false,
 
       hydrateFromSupabase: async (userId) => {
@@ -181,6 +185,7 @@ export const useTourStore = create<TourState>()(
       setActive: (active) => set({ active }),
       setPending: (pending) => set({ pending }),
       deferWelcome: () => set({ welcomeDeferred: true }),
+      deferSetup: () => set({ setupDeferred: true }),
       openChecklist: () => set({ checklistOpen: true }),
       closeChecklist: () => set({ checklistOpen: false }),
     }),

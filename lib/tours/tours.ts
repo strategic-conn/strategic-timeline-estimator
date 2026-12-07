@@ -740,7 +740,7 @@ export const TOURS: TourDef[] = [
 
   {
     id: "settings-profile",
-    version: 1,
+    version: 2,
     title: "Settings: Profile",
     match: exact("/settings"),
     scope: "settings.profile",
@@ -757,6 +757,11 @@ export const TOURS: TourDef[] = [
         target: "settings.avatar",
         title: "Your photo",
         body: "Upload a photo so teammates recognise you on task cards and comments.",
+      },
+      {
+        target: "settings.hours",
+        title: "Your working week",
+        body: "The hours you can give to project work each week. Timelines and task assignments plan around it.",
       },
     ],
   },

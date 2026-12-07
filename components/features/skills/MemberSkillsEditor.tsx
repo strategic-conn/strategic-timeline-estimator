@@ -21,6 +21,8 @@ type MemberSkillsEditorProps = {
   profileId: string;
   /** When false, renders a read-only view (no add/edit/remove). */
   editable?: boolean;
+  /** Suggest these first (profile setup: the tools of what this person does). */
+  suggestFirst?: readonly string[];
 };
 
 /**
@@ -30,6 +32,7 @@ type MemberSkillsEditorProps = {
 export function MemberSkillsEditor({
   profileId,
   editable = false,
+  suggestFirst,
 }: MemberSkillsEditorProps) {
   const skills = useMemberSkills(profileId);
   const teamSkillNames = useAllSkillNames();
@@ -61,7 +64,7 @@ export function MemberSkillsEditor({
     const q = skillKey(draft);
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const name of [...teamSkillNames, ...COMMON_SKILLS]) {
+    for (const name of [...(suggestFirst ?? []), ...teamSkillNames, ...COMMON_SKILLS]) {
       const k = skillKey(name);
       if (seen.has(k) || alreadyHas.has(k)) continue;
       if (q && !k.includes(q)) continue;
@@ -70,7 +73,7 @@ export function MemberSkillsEditor({
       if (out.length >= MAX_SUGGESTIONS) break;
     }
     return out;
-  }, [teamSkillNames, alreadyHas, draft]);
+  }, [suggestFirst, teamSkillNames, alreadyHas, draft]);
 
   return (
     <div className="space-y-3">

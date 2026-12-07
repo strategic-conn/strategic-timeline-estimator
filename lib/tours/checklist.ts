@@ -14,6 +14,9 @@ import type { UserRole } from "@/store/auth-store";
  * the card waits rather than flashing every item as not done.
  */
 
+/** tour_progress key marking profile setup (/setup) as finished. No migration: it rides on 0045. */
+export const PROFILE_SETUP_ID = "profile-setup";
+
 export type ChecklistState = "done" | "todo" | "na" | "unknown";
 
 export type ChecklistItem = {
@@ -37,6 +40,8 @@ export type ChecklistInput = {
   hasAvatar: boolean;
   /** Has a weekly-hours row of their own. */
   hasWeeklyHours: boolean | null;
+  /** Has rated at least one skill of their own. */
+  hasSkills: boolean | null;
   /** Assignments of mine, by response. */
   assignments: { accepted: number; pending: number } | null;
   /** Logged any time at all (time_entries). */
@@ -62,7 +67,6 @@ const bool = (v: boolean | null): ChecklistState =>
 export function checklistItems(i: ChecklistInput): ChecklistItem[] {
   const items: ChecklistItem[] = [];
   const can = (href: string) => i.accessible.has(href);
-  const teamRole = i.role === "admin" || i.role === "manager";
 
   items.push({
     id: "welcome",
@@ -87,14 +91,20 @@ export function checklistItems(i: ChecklistInput): ChecklistItem[] {
     action: { href: "/settings", tourId: "settings-profile", target: "settings.avatar" },
   });
 
-  // Admin + manager only: a member has no screen to set their own hours
-  // (the inputs are on Workload's Team view), so the item would be a dead end.
-  if (teamRole && can("/workload")) {
+  // Everyone who is given work (viewers never are). Both are set on
+  // Settings → Profile / Skills — and on /setup, which offers them first.
+  if (i.role !== "viewer") {
+    items.push({
+      id: "skills",
+      label: "Add your skills",
+      state: bool(i.hasSkills),
+      action: { href: "/settings?tab=skills", tourId: "settings-skills", target: "settings.skills" },
+    });
     items.push({
       id: "weekly-hours",
       label: "Set your weekly hours",
       state: bool(i.hasWeeklyHours),
-      action: { href: "/workload", tourId: "workload-team", target: "workload.capacity" },
+      action: { href: "/settings", tourId: "settings-profile", target: "settings.hours" },
     });
   }
 

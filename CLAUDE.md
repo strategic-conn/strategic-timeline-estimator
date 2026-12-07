@@ -116,6 +116,7 @@ app/
 │   ├── discovery/                             # MERGED into Estimator — both routes redirect → /proposals
 │   ├── team/
 │   ├── settings/                             # profile, time-off, admin team time-off
+│   ├── setup/                                # newcomer "set up your profile" (ProfileSetup)
 │   ├── tasks/page.tsx                         # top-level tasks entry
 │   ├── error.tsx · loading.tsx               # route-level states
 │   └── layout.tsx
@@ -139,6 +140,7 @@ components/
 │   ├── notifications/  # NotificationBell
 │   ├── settings/       # ProfileForm, TimeOffSettingsSection, AdminTeamTimeOffSection, HourlyRatesCard, TimeOffApprovalDialog
 │   ├── skills/         # MemberSkillsEditor, StarRating
+│   ├── onboarding/     # ProfileSetup (/setup: photo, skills, hours, emails, 2FA)
 │   ├── tour/           # HelpMenu (header ?), TourHost (welcome · nudges · Show me), GettingStartedCard, TourSettingsCard, use-tours
 │   ├── team/           # MemberAccessDialog, PageAccessChecklist, WorkKeysEditor
 │   ├── esther-estimate/ # "Let Esther estimate": EstimateChooser, EstherEstimateFlow, EstherDetails, EstherMagic, EstherDraftCard, EstherFace
@@ -2352,15 +2354,37 @@ started from the header's **?** (`HelpMenu`). Engine: **driver.js**, wrapped in
  - **Getting started checklist** (`GettingStartedCard`, Dashboard → Mine, top
    of the sidebar column): every item is DERIVED from real data
    (`lib/tours/checklist.ts`, pure, tested both ways) — avatar, own
-   `weekly_capacity` row, accepted assignments, any `time_entries`, a project /
-   estimate **you own**, team size, Zoho status. Only its dismissal is stored.
-   N/A items ("Nothing assigned to you yet") never block 100%. Members get no
-   "weekly hours" item: they have no screen to set their own (the inputs are on
-   Workload's Team view). "Your first estimate" reads `proposals.owner_id`,
+   `weekly_capacity` row, any `member_skills`, accepted assignments, any
+   `time_entries`, a project / estimate **you own**, team size, Zoho status.
+   Only its dismissal is stored. N/A items ("Nothing assigned to you yet")
+   never block 100%. **Skills** and **weekly hours** are items for everyone but
+   viewers (never given work); both point at Settings, where everyone can now
+   set their own hours (`WeeklyHoursCard`, Profile tab). "Your first estimate" reads `proposals.owner_id`,
    now mapped **read-only** in `rowToQuote` (never sent by
    `quoteUpdatePayload`). *Show me* sets a pending tour + navigates; TourHost
    starts it at that step once the page renders. Settings accepts `?tab=` for
    this (the Zoho item lands on Workspace).
+
+### Set up your profile (2026-12-08)
+
+A newcomer's FIRST dialog on /dashboard is **"Let's set up your profile"**
+(before the welcome tour, `TourHost`). **Set up my profile** opens
+**`/setup`** (`ProfileSetup`): photo + name → *What do you do?* (Development /
+Design / QA / PM / Content chips, `SKILL_GROUPS` in `lib/constants/skills.ts`,
+which only put that group's tools first in the skill suggestions —
+`MemberSkillsEditor suggestFirst`) → skills with stars → weekly hours →
+emails → two-factor. Every step is the Settings card itself, so there is one
+place each thing is saved. Viewers skip skills + hours.
+ - **Finish** saves the hours shown (40 untouched) if none were set, records
+   `tour_progress` `profile-setup` (`PROFILE_SETUP_ID`, no migration) and
+   bells the **admins**: "X finished setting up their profile (N skills). Set
+   their work keys…" — keys are admin-only, and without them the planner
+   can't hand this person keyed work.
+ - **Later** (dialog or page) is session-only (`setupDeferred`), like the
+   welcome dialog's: it asks again next time until finished. The checklist's
+   skills / hours items are the reminder in between.
+ - `e2e/profile-setup.spec.ts` (writes mocked) + the live newcomer walk in
+   `e2e/tours.spec.ts` (setup → Finish → welcome tour → checklist).
 
 ## Report a problem + tester guide (2026-12-08)
 
