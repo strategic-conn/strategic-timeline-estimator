@@ -94,7 +94,7 @@ const SCOPE_TOGGLE_STEP: TourStep = {
 export const TOURS: TourDef[] = [
   {
     id: "welcome",
-    version: 1,
+    version: 2,
     title: "Welcome tour",
     // Never picked as a page tour: it is started from the welcome dialog or
     // the Help menu, on whatever page you are on.
@@ -131,7 +131,7 @@ export const TOURS: TourDef[] = [
       {
         target: "help",
         title: "Help is always here",
-        body: "Every page has its own short tour. Open this menu to take one, pick up a tour you left, or reopen the Getting started checklist.",
+        body: "Every page has its own short tour. Open this menu to take one, pick up a tour you left, reopen the Getting started checklist, or report a problem to the team.",
       },
     ],
   },

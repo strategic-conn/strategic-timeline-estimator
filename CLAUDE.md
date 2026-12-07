@@ -2362,6 +2362,21 @@ started from the header's **?** (`HelpMenu`). Engine: **driver.js**, wrapped in
    starts it at that step once the page renders. Settings accepts `?tab=` for
    this (the Zoho item lands on Workspace).
 
+## Report a problem + tester guide (2026-12-08)
+
+**? menu → Report a problem** (`ReportProblemDialog`, any signed-in role):
+kind (broken / confusing / idea), a summary and steps → `POST /api/feedback`
+→ one Resend email to **`FEEDBACK_TO`** (server env, comma-separated; a Teams
+channel's own email address works, so reports can land in a channel).
+`reply_to` is the reporter; the page path and browser are attached; who sent
+it comes from their profile, never the body. Nothing is stored. No key or no
+`FEEDBACK_TO` → 501 and the form says it isn't set up. Rules + escaping in
+`lib/email/feedback-email.ts` (pure); `e2e/feedback.spec.ts` mocks the route.
+The one-page **`docs/Tester-Guide.html` / `.pdf`** (sign in, two-factor, the
+? tours, how to report, which buttons reach Zoho / PBS) restates this
+behaviour: change it with the feature and re-render with
+`node scripts/render-qa-pdf.mjs docs/Tester-Guide.html`.
+
 ## Notification emails (0051)
 
 The important bell notifications are also **emailed**: task assigned / passed
@@ -2645,6 +2660,7 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-public-key   # public by design; RLS protects data
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key      # server-only — never NEXT_PUBLIC_
 ANTHROPIC_API_KEY=sk-ant-...                          # server-only — "Let Esther estimate"; unset = Esther shows "not set up"
+FEEDBACK_TO=qa@company.com                            # server-only — where "? → Report a problem" emails go (a Teams channel address works)
 ANTHROPIC_WORKSPACE_ID=wrkspc_...                     # server-only, optional — only for an org-level key not scoped to a workspace
 NEXT_PUBLIC_APP_NAME=Timeline Estimator
 NEXT_PUBLIC_APP_ENV=development

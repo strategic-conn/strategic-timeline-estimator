@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Strategic Estimator — Tester guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+  /* Source for docs/Tester-Guide.pdf — ONE A4 page. Print it with
+     `node scripts/render-qa-pdf.mjs docs/Tester-Guide.html`. */
+  @page { size: A4; margin: 14mm 16mm 16mm; }
+  :root { --ink: #17181c; --muted: #5f6470; --line: #e3e5ea; --soft: #f6f7f9; --accent: #4f39f6; --warn: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 9.6pt/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+  h1, h2 { font-family: "Inter Tight", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; }
+  .eyebrow { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 7pt; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); margin: 0 0 1.5mm; }
+  h1 { font-size: 21pt; line-height: 1.1; margin: 0 0 2mm; }
+  .lede { color: var(--muted); margin: 0 0 4mm; padding-bottom: 3mm; border-bottom: 1.5px solid var(--ink); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 6mm; }
+  section { break-inside: avoid; }
+  h2 { font-size: 11.5pt; margin: 0 0 1.5mm; display: flex; align-items: center; gap: 2.5mm; }
+  h2 .n { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 8pt; color: #fff; background: var(--accent); border-radius: 50%; width: 5mm; height: 5mm; display: inline-flex; align-items: center; justify-content: center; }
+  ol, ul { margin: 0; padding-left: 4.5mm; }
+  li { margin: 0.8mm 0; }
+  p { margin: 0 0 1.5mm; }
+  .key { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 8pt; background: var(--soft); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; white-space: nowrap; }
+  .box { border: 1px solid var(--line); border-radius: 6px; padding: 3mm 4mm; margin-top: 4mm; break-inside: avoid; }
+  .box.warn { border-left: 3px solid var(--warn); }
+  .box.report { border-left: 3px solid var(--accent); background: #f5f3ff; }
+  .box h2 { font-size: 10.5pt; }
+  b { font-weight: 600; }
+</style>
+</head>
+<body>
+<p class="eyebrow">For testers · one page</p>
+<h1>Testing Strategic Estimator</h1>
+<p class="lede">Thanks for helping us test. Use the app the way you'd use it at work. Anything that's
+broken, confusing or slow is worth reporting. Section 4 shows how, and it only takes a minute.</p>
+
+<div class="grid">
+<section>
+  <h2><span class="n">1</span>Sign in</h2>
+  <ol>
+    <li>Open the invite email from <b>Strategic Estimator</b> (check Junk if it isn't there) and click the link.</li>
+    <li>Press <span class="key">Continue</span>, then choose a password (8 or more characters).</li>
+    <li>After that, sign in at the app's address with your work email and that password.</li>
+  </ol>
+  <p style="margin-top:1.5mm"><b>Link says it's expired or used?</b> Some mail scanners open links before you do.
+  Ask an admin for a <b>password setup link</b>, which works straight away.
+  Forgot your password? Use <b>Forgot password</b> on the sign-in page.</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Two-factor sign-in (recommended)</h2>
+  <p>You'll see a <b>Protect your account</b> reminder now and then. It's optional for now, but please
+  turn it on: <b>Settings → Security</b>, scan the QR code with an authenticator app (Microsoft
+  Authenticator, Google Authenticator, 1Password…) and type the 6-digit code.</p>
+  <p>Lost your phone? An admin can reset it for you.</p>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Finding your way: the <span class="key">?</span> button</h2>
+  <ul>
+    <li><b>The <span class="key">?</span> at the top right</b> has a short tour of the page you're on (about a minute).
+      A <b>dot</b> on it means this page has a tour you haven't taken.</li>
+    <li>The same menu has the <b>Welcome tour</b> and your <b>Getting started</b> checklist (also on the Dashboard).</li>
+    <li>A small <span class="key">?</span> in the <b>corner of a section</b> explains that section in plain words.</li>
+    <li>An <span class="key">i</span> beside a question explains what to pick if you're unsure.</li>
+  </ul>
+  <p style="margin-top:1.5mm">Tours only point things out. They never press a button for you.</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Report a problem</h2>
+  <ol>
+    <li>Click the <span class="key">?</span> at the top right → <b>Report a problem</b>.</li>
+    <li>Pick <b>Something's broken</b>, <b>Something's confusing</b> or <b>An idea</b>.</li>
+    <li>Write it in a few words, then what you did and what you expected.</li>
+    <li>Press <span class="key">Send report</span>.</li>
+  </ol>
+  <p style="margin-top:1.5mm">The page you were on and your browser are added for you.
+  The team replies by email if they need more.</p>
+</section>
+</div>
+
+<div class="box warn">
+  <h2>Before you press these (they reach real systems)</h2>
+  <ul>
+    <li><b>Send to Zoho</b> creates or changes a <b>real deal</b> in our CRM, which sales will see.</li>
+    <li><b>Start project</b> on a won estimate opens a <b>real purchase order</b> in billing, and it can't be deleted.</li>
+    <li>Invites and assignments send <b>real emails</b> to real colleagues.</li>
+  </ul>
+  <p style="margin-top:1.5mm">Only use them when your test plan says to. Start the names of test estimates and projects with <b>TEST</b>
+  so they're easy to find and clean up.</p>
+</div>
+
+<div class="box report">
+  <h2>What makes a report easy to fix</h2>
+  <ul>
+    <li><b>One problem per report.</b> Two separate reports are better than one long one.</li>
+    <li><b>The steps:</b> "I opened…, clicked…, typed…". If it happens every time, say so.</li>
+    <li><b>What you expected</b> and <b>what happened instead</b>, including any error message, word for word.</li>
+    <li>Took a screenshot? Mention it in the report, and attach it when the team replies.</li>
+  </ul>
+</div>
+</body>
+</html>

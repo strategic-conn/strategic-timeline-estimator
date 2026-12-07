@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CircleHelp, ListChecks, Play, RotateCcw, Sparkles, StepForward } from "lucide-react";
+import { Bug, CircleHelp, ListChecks, Play, RotateCcw, Sparkles, StepForward } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import {
   useTourProgress,
   useTourUserId,
 } from "@/components/features/tour/use-tours";
+import { ReportProblemDialog } from "@/components/features/tour/ReportProblemDialog";
 
 /**
  * The header's "?" button: tour this page, resume, welcome tour, checklist,
@@ -49,6 +50,7 @@ export function HelpMenu() {
   const active = useTourStore((s) => s.active);
 
   const [pageTour, setPageTour] = React.useState<TourDef | null>(null);
+  const [reporting, setReporting] = React.useState(false);
 
   const refresh = React.useCallback(() => {
     setPageTour(pageTourFor(pathname, getCtx()));
@@ -74,6 +76,8 @@ export function HelpMenu() {
   const later = (fn: () => void) => () => setTimeout(fn, 50);
 
   return (
+    <>
+    <ReportProblemDialog open={reporting} onOpenChange={setReporting} />
     <DropdownMenu onOpenChange={(open) => open && refresh()}>
       <DropdownMenuTrigger asChild>
         <Button
@@ -145,6 +149,10 @@ export function HelpMenu() {
           Getting started checklist
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={later(() => setReporting(true))}>
+          <Bug className="size-4" aria-hidden />
+          Report a problem
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
             resetAll(userId);
@@ -159,5 +167,6 @@ export function HelpMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   );
 }
