@@ -64,7 +64,8 @@ export function ProfileForm() {
   });
 
   React.useEffect(() => {
-    reset(userToFormValues(useAuthStore.getState().user));
+    // keepDirtyValues: a saved photo must not wipe a name being typed.
+    reset(userToFormValues(useAuthStore.getState().user), { keepDirtyValues: true });
   }, [user.id, user.name, user.email, user.avatar_url, user.role, reset]);
 
   const avatarWatch = watch("avatar_url");
@@ -123,14 +124,22 @@ export function ProfileForm() {
         return;
       }
       const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-      setValue("avatar_url", data.publicUrl, {
-        shouldDirty: true,
-        shouldValidate: true,
-      });
+      // Saved straight to the profile: a photo that also needed "Save changes"
+      // was lost by everyone who didn't press it (and /setup has no reason to).
+      const { error: saveError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: data.publicUrl })
+        .eq("id", user.authId);
+      if (saveError) {
+        toast.error("Couldn't save your photo", {
+          description: parseSupabaseError(saveError),
+        });
+        return;
+      }
+      updateProfile({ avatar_url: data.publicUrl });
+      setValue("avatar_url", data.publicUrl, { shouldDirty: false });
       closeCropper();
-      toast.success("Photo uploaded", {
-        description: "Save changes to apply it to your profile.",
-      });
+      toast.success("Photo saved");
     } finally {
       setUploading(false);
     }
@@ -223,7 +232,7 @@ export function ProfileForm() {
                     Upload photo
                   </Button>
                   <p className="max-w-36 text-center text-xs text-muted-foreground">
-                    PNG or JPG. Crop &amp; zoom before saving.
+                    PNG or JPG. Crop it, and it saves straight away.
                   </p>
                 </>
               ) : (

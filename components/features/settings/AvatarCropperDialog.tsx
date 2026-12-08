@@ -47,6 +47,7 @@ export function AvatarCropperDialog({
   const [natural, setNatural] = React.useState<{ w: number; h: number } | null>(
     null,
   );
+  const [unreadable, setUnreadable] = React.useState(false);
   const [zoom, setZoom] = React.useState(1);
   const [offset, setOffset] = React.useState({ x: 0, y: 0 });
 
@@ -66,6 +67,7 @@ export function AvatarCropperDialog({
     const next = URL.createObjectURL(file);
     setUrl(next);
     setNatural(null);
+    setUnreadable(false);
     setZoom(1);
     setOffset({ x: 0, y: 0 });
     return () => URL.revokeObjectURL(next);
@@ -204,6 +206,8 @@ export function AvatarCropperDialog({
                 alt=""
                 draggable={false}
                 onLoad={handleImageLoad}
+                // HEIC (iPhone) and other formats the browser can't decode.
+                onError={() => setUnreadable(true)}
                 className={cn(
                   "pointer-events-none absolute max-w-none",
                   natural ? "cursor-grab" : "opacity-0",
@@ -223,6 +227,13 @@ export function AvatarCropperDialog({
               style={{ boxShadow: "0 0 0 9999px rgba(0,0,0,0.5)" }}
             />
           </div>
+
+          {unreadable ? (
+            <p role="alert" className="text-center text-sm text-destructive">
+              This browser can&apos;t open that image. Try a JPG or PNG (on an iPhone,
+              take a screenshot of the photo and upload that).
+            </p>
+          ) : null}
 
           <div className="flex w-full items-center gap-3">
             <Button
