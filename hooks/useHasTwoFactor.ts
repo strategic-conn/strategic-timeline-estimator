@@ -15,13 +15,21 @@ export function useHasTwoFactor(): boolean | null {
   React.useEffect(() => {
     if (!isSupabaseConfigured) return;
     let on = true;
-    void createClient()
-      .auth.mfa.listFactors()
-      .then(({ data, error }) => {
+    const auth = createClient().auth;
+    const read = () =>
+      void auth.mfa.listFactors().then(({ data, error }) => {
         if (on && !error) setHas(data.totp.some((f) => f.status === "verified"));
       });
+    read();
+    // Re-read when a code is verified: this hook mounts once (dashboard
+    // layout), and someone who sets up 2FA in /setup or Settings afterwards
+    // was still "without" it, so the reminder toast nagged them anyway.
+    const { data: sub } = auth.onAuthStateChange((event) => {
+      if (event === "MFA_CHALLENGE_VERIFIED" || event === "SIGNED_IN") read();
+    });
     return () => {
       on = false;
+      sub.subscription.unsubscribe();
     };
   }, []);
   return has;
