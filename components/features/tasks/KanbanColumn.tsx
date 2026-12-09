@@ -12,6 +12,7 @@ import { TaskCard } from "@/components/features/tasks/TaskCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { usePermissions } from "@/hooks/usePermissions";
 import type { Task, TaskStatus } from "@/types/task.types";
 import { TASK_STATUSES } from "@/types/task.types";
 
@@ -52,6 +53,7 @@ export function KanbanColumn({
   const statusColor = statusMeta?.color ?? "";
 
   const { isOver, setNodeRef } = useDroppable({ id: status });
+  const { canCreateTask } = usePermissions();
 
   const taskIds = React.useMemo(() => tasks.map((t) => t.id), [tasks]);
   const totalEstimatedHours = tasks.reduce(
@@ -127,6 +129,7 @@ export function KanbanColumn({
         </div>
       </div>
 
+      {canCreateTask ? (
       <div className="shrink-0 border-t bg-muted/20 px-2 py-2">
         <Button
           type="button"
@@ -139,6 +142,7 @@ export function KanbanColumn({
           Add task
         </Button>
       </div>
+      ) : null}
     </div>
   );
 }

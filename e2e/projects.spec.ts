@@ -68,10 +68,9 @@ test.describe("the shared components still serve their other callers", () => {
     await page.goto("/projects");
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(2200);
-    const href = await page
-      .locator('a[href^="/projects/"]')
-      .first()
-      .getAttribute("href");
+    const links = page.locator('a[href^="/projects/"]');
+    // An empty workspace skips; getAttribute alone would wait out the timeout.
+    const href = (await links.count()) ? await links.first().getAttribute("href") : null;
     test.skip(!href, "no projects in this workspace to check against");
     const id = href!.split("/")[2];
 

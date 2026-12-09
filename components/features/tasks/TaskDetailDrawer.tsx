@@ -75,7 +75,8 @@ import { HelpTip } from "@/components/common/help-tip"
 import { TaskCommentSection } from "@/components/features/tasks/TaskCommentSection"
 import { TaskTimeTracker } from "@/components/features/tasks/TaskTimeTracker"
 import { useTimeTrackingAccess } from "@/hooks/useTimeTrackingAccess"
-import { ALL_TAGS } from "@/lib/dummy/tasks.data"
+import { usePermissions } from "@/hooks/usePermissions"
+import { useAllTags } from "@/hooks/useTasks"
 import { useAuthStore } from "@/store/auth-store"
 import { useTasksDataStore } from "@/store/tasks-store"
 import { useActiveTeamMembers, useTeamMembers } from "@/store/team-store"
@@ -229,6 +230,9 @@ export function TaskDetailDrawer({
   )
 
   const timeAccess = useTimeTrackingAccess(task)
+  // Viewers read; members can't delete (RLS). A disabled fieldset greys out
+  // every field below without gating each one.
+  const { canEditTask, canDeleteTask } = usePermissions()
 
   const respondToAssignment = useTasksDataStore((s) => s.respondToAssignment)
   const passAssignment = useTasksDataStore((s) => s.passAssignment)
@@ -325,14 +329,15 @@ export function TaskDetailDrawer({
     setTagInput("")
   }
 
+  const allTags = useAllTags()
   const tagSuggestions = React.useMemo(() => {
     if (!task) return []
     const q = tagInput.trim().toLowerCase()
-    return ALL_TAGS.filter(
+    return allTags.filter(
       (t) =>
         !task.tags.includes(t) && (q === "" || t.toLowerCase().includes(q))
     ).slice(0, 8)
-  }, [task, tagInput])
+  }, [task, tagInput, allTags])
 
   const dueDate = task?.due_date ? parseISO(task.due_date) : undefined
 
@@ -385,14 +390,16 @@ export function TaskDetailDrawer({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onClick={() => {
-                          setEditingTitle(true)
-                        }}
-                      >
-                        <Pencil className="size-4" />
-                        Edit title
-                      </DropdownMenuItem>
+                      {canEditTask ? (
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setEditingTitle(true)
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                          Edit title
+                        </DropdownMenuItem>
+                      ) : null}
                       <DropdownMenuItem
                         onClick={async () => {
                           const url = taskShareUrl(task)
@@ -422,18 +429,23 @@ export function TaskDetailDrawer({
                       >
                         Copy ID
                       </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setDeleteOpen(true)}
-                      >
-                        <Trash2 className="size-4" />
-                        Delete
-                      </DropdownMenuItem>
+                      {canDeleteTask ? (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => setDeleteOpen(true)}
+                          >
+                            <Trash2 className="size-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        </>
+                      ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
 
+                <fieldset disabled={!canEditTask} className="min-w-0 space-y-3">
                 {editingTitle ? (
                   <Input
                     autoFocus
@@ -563,10 +575,12 @@ export function TaskDetailDrawer({
                     </DropdownMenu>
                   </div>
                 ) : null}
+                </fieldset>
               </SheetHeader>
 
               <ScrollArea className="min-h-0 flex-1">
                 <div className="space-y-5 p-4 pb-6">
+                  <fieldset disabled={!canEditTask} className="min-w-0 space-y-5">
                   {isPendingForMe ? (
                     <div className="rounded-lg border border-amber-300/70 bg-amber-50 p-3 dark:border-amber-800/60 dark:bg-amber-950/30">
                       <div className="flex items-start gap-2">
@@ -1089,6 +1103,8 @@ export function TaskDetailDrawer({
                       </div>
                     </>
                   )}
+
+                  </fieldset>
 
                   <Separator />
 

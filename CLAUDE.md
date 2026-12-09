@@ -586,8 +586,9 @@ nothing (RLS + `canViewHourlyRates` / `canEditHourlyRates`). Pure rules live in
 >
 > The old Workspace-tab **"Placeholder layout — no API yet"** card was removed;
 > the Workspace tab is now shown only to admin + manager (a member or viewer
-> would land on an empty tab). The **Security** tab is still a mock (disabled
-> password field) — flagged, not removed.
+> would land on an empty tab). The **Security** tab has two-factor and
+> **Change password** (`ChangePasswordCard`, 2026-12-09: `auth.updateUser`, 8+
+> chars typed twice, live mode only). The sidebar no longer shows a Live/Demo badge.
 >
 > **Phone width:** the admin table is role + two inputs; at `w-28` that is
 > ~333px against a phone card's ~311px, so inputs are `w-24 sm:w-28`
@@ -1260,6 +1261,13 @@ covers webhook *channels*, not records.)
 >    rather than the task board's `closestCorners`: nothing here is sortable, and
 >    the column the cursor is inside is the one `isOver` highlights, so the drop
 >    matches what the user is looking at.
+>  - **No auto-scroll while dragging** (`autoScroll={false}`, 2026-12-09). On
+>    the PRODUCTION build dnd-kit's auto-scroll moved the strip 75–200px under
+>    a slow drag (pointer-only too — every drag starts near the strip's left
+>    edge), so a card aimed at Negotiation landed in Proposal Requested: a real
+>    deal moved to the wrong stage. The dev server never showed it. Off-screen
+>    columns are reached by panning or the card's stage menu. Any drag change
+>    here must be checked against `next build` + `next start`, not `next dev`.
 >  - **Click-and-drag pans the strip sideways on a mouse** (`hooks/useDragScroll.ts`,
 >    shared with the sprint task board). A press on a control (`a, button,
 >    input, [role=button]…`, or anything marked `data-no-pan`) is left alone,
@@ -2401,6 +2409,14 @@ The one-page **`docs/Tester-Guide.html` / `.pdf`** (sign in, two-factor, the
 behaviour: change it with the feature and re-render with
 `node scripts/render-qa-pdf.mjs docs/Tester-Guide.html`.
 
+## Live notification toasts (2026-12-09)
+
+A new bell row arriving over realtime also shows a **toast** (bottom-right on
+desktop, above the tab bar on a phone) with an **Open** button that marks it
+read and navigates. Only rows someone ELSE caused (`actor_id` ≠ you — your own
+action already toasted) and only once per id. Wired in the notifications
+INSERT handler in `workspace-sync.tsx`.
+
 ## Notification emails (0051)
 
 The important bell notifications are also **emailed**: task assigned / passed
@@ -2673,6 +2689,11 @@ a one-time token) and walks the way out end to end, including both refusals.
 > Permissions are enforced by **Supabase RLS** (`supabase/migrations/0002_rls.sql`). The UI uses
 > `usePermissions()` to show/hide controls — keep the two in lockstep.
 > VIEWER role: action buttons are hidden entirely, not just disabled.
+> **The task board follows it too** (2026-12-09 sweep): Delete (card, list, table,
+> drawer) needs `canDeleteTask`; drag, status/assignee menus, bulk Status / Move,
+> column "Add task" and the **n** shortcut need `canEditTask` / `canCreateTask`;
+> the drawer's fields sit in a `<fieldset disabled={!canEditTask}>`; viewers get
+> no comment or reply box. The dashboard's "Invite teammate" is admin-only.
 
 ---
 

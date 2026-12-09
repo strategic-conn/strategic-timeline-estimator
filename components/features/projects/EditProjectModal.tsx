@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { TEAM_MEMBERS } from "@/lib/dummy/tasks.data";
+import { useActiveTeamMembers } from "@/store/team-store";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Project } from "@/types/project.types";
 
@@ -53,6 +53,8 @@ export function EditProjectModal({
   onClose,
   onSave,
 }: EditProjectModalProps) {
+  // The real team (demo mode's team store holds the demo people).
+  const teamMembers = useActiveTeamMembers();
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -156,7 +158,7 @@ export function EditProjectModal({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {TEAM_MEMBERS.map((m) => (
+                        {teamMembers.map((m) => (
                           <SelectItem key={m.id} value={String(m.id)}>
                             {m.name}
                           </SelectItem>

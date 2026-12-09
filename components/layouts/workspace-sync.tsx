@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -131,6 +133,13 @@ export function WorkspaceSync() {
   const applyUpdate = useNotificationsStore((s) => s.applyRealtimeUpdate);
   const applyDelete = useNotificationsStore((s) => s.applyRealtimeDelete);
   const applyActivityInsert = useActivityStore((s) => s.applyRealtimeInsert);
+  const markRead = useNotificationsStore((s) => s.markRead);
+  const router = useRouter();
+  // Ref so a navigation doesn't re-join the channel.
+  const routerRef = React.useRef(router);
+  React.useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
 
   React.useEffect(() => {
     if (authId) void refreshWorkspace(authId);
@@ -147,7 +156,28 @@ export function WorkspaceSync() {
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "notifications", filter },
-          (payload) => applyInsert(payload.new as NotificationRow),
+          (payload) => {
+            const row = payload.new as NotificationRow;
+            const isNew = !useNotificationsStore
+              .getState()
+              .items.some((n) => n.id === row.id);
+            applyInsert(row);
+            // Toast what someone ELSE did; your own action already toasted.
+            if (!isNew || row.actor_id === authId) return;
+            const href = row.href;
+            toast(row.text, {
+              duration: 8000,
+              action: href
+                ? {
+                    label: "Open",
+                    onClick: () => {
+                      markRead(row.id);
+                      routerRef.current.push(href);
+                    },
+                  }
+                : undefined,
+            });
+          },
         )
         .on(
           "postgres_changes",
@@ -161,7 +191,7 @@ export function WorkspaceSync() {
         )
         .subscribe(),
     ]);
-  }, [authId, applyInsert, applyUpdate, applyDelete]);
+  }, [authId, applyInsert, applyUpdate, applyDelete, markRead]);
 
   // Workspace activity log: stream every new entry (RLS allows all authenticated
   // users to read activity, so the whole team's feed updates live).

@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useTeamMembers } from "@/store/team-store";
 import type { Comment, Reply, TeamMember } from "@/types/task.types";
+import { usePermissions } from "@/hooks/usePermissions";
 import { EMOJI_OPTIONS } from "@/types/task.types";
 
 const MAX_COMMENT_LENGTH = 1000;
@@ -246,6 +247,8 @@ export function TaskCommentSection({
 }: TaskCommentSectionProps) {
   const members = useTeamMembers();
   const currentUserId = useAuthStore((s) => s.user.authId ?? String(s.user.id));
+  // Viewers read the thread; RLS refuses their comments.
+  const canComment = !usePermissions().isViewer;
 
   const [composer, setComposer] = React.useState("");
   /**
@@ -324,6 +327,7 @@ export function TaskCommentSection({
         Comments
       </div>
 
+      {canComment ? (
       <Popover
         open={mainMentionOpen}
         onOpenChange={(o) => {
@@ -406,6 +410,7 @@ export function TaskCommentSection({
           </div>
         </PopoverContent>
       </Popover>
+      ) : null}
 
       <Separator />
 
@@ -495,6 +500,7 @@ function CommentThread({
   onEditDraftChange: (v: string) => void;
 }) {
   const author = getMember(comment.author_id, members);
+  const canComment = !usePermissions().isViewer;
   const isEditing = editingId === comment.id;
   const [reactionOpen, setReactionOpen] = React.useState(false);
 
@@ -657,6 +663,7 @@ function CommentThread({
                 variant="ghost"
                 size="xs"
                 className="h-7 text-muted-foreground"
+                hidden={!canComment}
                 onClick={() => {
                   onExpandForReply();
                   setTimeout(() => replyRef.current?.focus(), 0);
@@ -715,6 +722,7 @@ function CommentThread({
                   </li>
                 ))}
               </ul>
+              {canComment ? (
               <Popover
                 open={replyMentionOpen}
                 onOpenChange={(o) => {
@@ -793,6 +801,7 @@ function CommentThread({
                   </div>
                 </PopoverContent>
               </Popover>
+              ) : null}
             </div>
           )}
         </div>

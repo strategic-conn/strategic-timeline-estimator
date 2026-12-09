@@ -31,6 +31,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useTeamMembers } from "@/store/team-store";
+import { usePermissions } from "@/hooks/usePermissions";
 import type { TeamMember } from "@/types/task.types";
 import { cn } from "@/lib/utils";
 import { formatWorkHours } from "@/lib/utils/work-hours";
@@ -263,6 +264,7 @@ function TaskRow({
   onTaskAssign,
 }: TaskRowProps) {
   const teamMembers = useTeamMembers();
+  const { canEditTask, canDeleteTask } = usePermissions();
   const memberById = React.useMemo(
     () => new Map(teamMembers.map((m) => [m.id, m])),
     [teamMembers]
@@ -324,7 +326,7 @@ function TaskRow({
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
+                <DropdownMenuTrigger asChild disabled={!canEditTask}>
                   <button
                     type="button"
                     className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -434,7 +436,7 @@ function TaskRow({
           </span>
 
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger asChild disabled={!canEditTask}>
               <Button
                 type="button"
                 variant="ghost"
@@ -490,13 +492,15 @@ function TaskRow({
                 <Pencil className="size-4" />
                 Edit
               </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => onTaskDelete(task.id)}
-              >
-                <Trash2 className="size-4" />
-                Delete
-              </DropdownMenuItem>
+              {canDeleteTask ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => onTaskDelete(task.id)}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
             </div>

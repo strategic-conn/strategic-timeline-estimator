@@ -273,6 +273,12 @@ export function ProposalStageBoard({
   return (
     <DndContext
       sensors={sensors}
+      /* No auto-scroll. On the production build it scrolled the strip
+         ~75-200px under a slow drag (even pointer-only: every drag starts near
+         the strip's left edge), so a card aimed at Negotiation landed in the
+         next column — a real Zoho stage change to the wrong stage. Off-screen
+         columns are reached by panning the strip or the card's stage menu. */
+      autoScroll={false}
       /* `pointerWithin`, unlike the task board's `closestCorners`.
 
          Nothing is sortable here — the only droppables are whole columns — and

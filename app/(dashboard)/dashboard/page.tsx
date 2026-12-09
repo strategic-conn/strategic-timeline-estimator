@@ -29,6 +29,7 @@ import { GettingStartedCard } from "@/components/features/tour/GettingStartedCar
 import { tourAnchor } from "@/lib/tours/ids";
 import { WorkloadBar } from "@/components/features/workload/WorkloadBar";
 import { useWeekLoggedHours } from "@/hooks/useWeekLoggedHours";
+import { usePermissions } from "@/hooks/usePermissions";
 import {
   TASK_STATUS_LABEL,
   TASK_STATUS_META,
@@ -158,6 +159,7 @@ export default function DashboardPage() {
   const availabilityEntries = useAvailabilityStore((s) => s.entries);
   const capacityOverrides = useWeeklyCapacityStore((s) => s.overrides);
   const weekLogged = useWeekLoggedHours();
+  const { canManageTeam } = usePermissions();
 
   /**
    * Admin and manager get the team scope, the same rule Workload and the
@@ -621,9 +623,12 @@ export default function DashboardPage() {
                   <Button variant="outline" asChild>
                     <Link href="/calendar">Schedule work</Link>
                   </Button>
-                  <Button variant="outline" asChild>
-                    <Link href="/team">Invite teammate</Link>
-                  </Button>
+                  {/* Invites are admin-only (the API refuses anyone else). */}
+                  {canManageTeam ? (
+                    <Button variant="outline" asChild>
+                      <Link href="/team">Invite teammate</Link>
+                    </Button>
+                  ) : null}
                 </CardContent>
               </Card>
 

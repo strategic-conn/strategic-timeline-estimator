@@ -6,7 +6,7 @@ import { E2E_PREFIX, env, hasHorizontalScroll, waitForApp } from "./helpers";
  * A catalog estimate's timeline, scheduled by role (pricing plan Phase 5).
  *
  * A throwaway "[E2E]" estimate with no questionnaire: an IT line and a Creative
- * line. The Scope & risk tab's Gantt must draw a Design & UX bar for the
+ * line. Review → Timeline must put the Creative work in Sprint 0 · Design for the
  * Creative work — and, as the negative control, no Design bar once that line is
  * back on IT. Created and deleted here.
  */
@@ -74,8 +74,9 @@ test("a Creative catalog line draws a Design bar on the timeline", async ({ page
     };
 
     const g = await gantt();
-    await expect(g).toContainText("Design & UX");
-    await expect(g).toContainText("Development");
+    // Sprint plans put design work in Sprint 0's design part, build work in Sprint 1.
+    await expect(g).toContainText("Sprint 0 · Design");
+    await expect(g).toContainText("Sprint 1");
     expect(await hasHorizontalScroll(page)).toBe(false);
 
     // Negative control: the same work done by IT has no Design phase.
@@ -87,8 +88,8 @@ test("a Creative catalog line draws a Design bar on the timeline", async ({ page
       }),
     });
     const g2 = await gantt();
-    await expect(g2).toContainText("Development");
-    await expect(g2).not.toContainText("Design & UX");
+    await expect(g2).toContainText("Sprint 1");
+    await expect(g2).not.toContainText("Sprint 0 · Design");
   } finally {
     await fetch(`${url}/rest/v1/proposals?id=eq.${id}`, { method: "DELETE", headers: h });
   }

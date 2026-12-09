@@ -27,7 +27,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore, useUserResolved } from "@/store/auth-store";
 import { useNavDrawerStore } from "@/store/nav-drawer-store";
 import { ModeToggle } from "@/components/mode-toggle";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
 
 export function DashboardMobileMenu() {
@@ -60,9 +59,6 @@ export function DashboardMobileMenu() {
         <SheetHeader className="border-b border-border/60 bg-card/20 px-4 py-4 text-left">
           <SheetTitle className="pr-10">Timeline Estimator</SheetTitle>
           <SheetDescription>Project workspace</SheetDescription>
-          <Badge variant="outline" className="mt-2 w-fit font-mono text-[0.65rem]">
-            {isSupabaseConfigured ? "Live" : "Demo"}
-          </Badge>
         </SheetHeader>
 
         <nav

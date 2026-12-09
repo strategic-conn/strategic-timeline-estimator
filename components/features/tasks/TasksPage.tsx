@@ -28,6 +28,7 @@ import { useTasks, useTasksStore } from "@/hooks/useTasks";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { TASK_FOCUS_QUERY_PARAM } from "@/lib/constants/task-focus";
 import { useTeamMembers } from "@/store/team-store";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useProjectsStore } from "@/store/projects-store";
 import { useSprintsStore } from "@/store/sprints-store";
 import type { Task, TaskStatus } from "@/types/task.types";
@@ -58,6 +59,7 @@ export function TasksPage({ projectId, sprintId }: TasksPageProps) {
     (s) => s.projects.find((p) => p.id === projectId)?.name,
   );
   const searchParams = useSearchParams();
+  const { canCreateTask } = usePermissions();
   const focusParam = searchParams.get(TASK_FOCUS_QUERY_PARAM);
 
   const {
@@ -414,7 +416,7 @@ export function TasksPage({ projectId, sprintId }: TasksPageProps) {
         target.tagName === "TEXTAREA" ||
         target.isContentEditable;
 
-      if (e.key === "n" && !e.ctrlKey && !e.metaKey && !isInput) {
+      if (e.key === "n" && canCreateTask && !e.ctrlKey && !e.metaKey && !isInput) {
         e.preventDefault();
         setCreateTaskDefaultStatus("todo");
         setCreateOpen(true);
@@ -429,7 +431,7 @@ export function TasksPage({ projectId, sprintId }: TasksPageProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedTaskId, setSelectedTaskId]);
+  }, [selectedTaskId, setSelectedTaskId, canCreateTask]);
 
   if (tasksError && (!isSupabaseConfigured || tasksLoaded)) {
     return (

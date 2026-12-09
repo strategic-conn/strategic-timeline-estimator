@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { create } from "zustand";
 
 import { useTasksDataStore } from "@/store/tasks-store";
@@ -105,4 +106,13 @@ export function useTasks() {
     bulkDelete: store.bulkDelete,
     bulkMoveToSprint: store.bulkMoveToSprint,
   };
+}
+
+/** Every tag in use on the workspace's tasks, sorted — the tag pickers' list. */
+export function useAllTags(): string[] {
+  const tasks = useTasksDataStore((s) => s.tasks);
+  return useMemo(
+    () => [...new Set(tasks.flatMap((t) => t.tags))].sort((a, b) => a.localeCompare(b)),
+    [tasks],
+  );
 }

@@ -19,7 +19,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { ALL_TAGS } from "@/lib/dummy/tasks.data";
+import { useAllTags } from "@/hooks/useTasks";
 import { useTeamMembers } from "@/store/team-store";
 import { cn } from "@/lib/utils";
 import {
@@ -123,6 +123,7 @@ export function TaskFilters({
   const [assigneeOpen, setAssigneeOpen] = React.useState(false);
   const [priorityOpen, setPriorityOpen] = React.useState(false);
   const [statusOpen, setStatusOpen] = React.useState(false);
+  const allTags = useAllTags();
   const [tagOpen, setTagOpen] = React.useState(false);
   const teamMembers = useTeamMembers();
 
@@ -307,7 +308,7 @@ export function TaskFilters({
             <CommandList>
               <CommandEmpty>No tag found.</CommandEmpty>
               <CommandGroup heading="Tags">
-                {ALL_TAGS.map((tag) => {
+                {allTags.map((tag) => {
                   const selected = filters.tags.includes(tag);
                   return (
                     <CommandItem

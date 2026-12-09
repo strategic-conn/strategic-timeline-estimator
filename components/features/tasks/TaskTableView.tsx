@@ -41,6 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTeamMembers } from "@/store/team-store";
+import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
 import { formatWorkHours } from "@/lib/utils/work-hours";
 import type { Task, TaskPriority, TaskStatus, TeamMember } from "@/types/task.types";
@@ -228,6 +229,7 @@ function TaskTableView({
   const [pageSize, setPageSize] = React.useState<10 | 25 | 50>(10);
 
   const teamMembers = useTeamMembers();
+  const { canEditTask, canDeleteTask } = usePermissions();
   const memberById = React.useMemo<MemberMap>(
     () => new Map(teamMembers.map((m) => [m.id, m])),
     [teamMembers]
@@ -411,7 +413,7 @@ function TaskTableView({
                   </TableCell>
                   <TableCell className="p-2">
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
+                      <DropdownMenuTrigger asChild disabled={!canEditTask}>
                         <button
                           type="button"
                           className="inline-flex max-w-full items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -464,7 +466,7 @@ function TaskTableView({
                   </TableCell>
                   <TableCell className="p-2">
                     <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
+                      <DropdownMenuTrigger asChild disabled={!canEditTask}>
                         <button
                           type="button"
                           className="flex max-w-[200px] items-center gap-2 rounded-md py-0.5 pr-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -579,10 +581,12 @@ function TaskTableView({
                           <Pencil className="size-4" />
                           Edit
                         </DropdownMenuItem>
-                        <DropdownMenuItem variant="destructive" onClick={() => onTaskDelete(task.id)}>
-                          <Trash2 className="size-4" />
-                          Delete
-                        </DropdownMenuItem>
+                        {canDeleteTask ? (
+                          <DropdownMenuItem variant="destructive" onClick={() => onTaskDelete(task.id)}>
+                            <Trash2 className="size-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

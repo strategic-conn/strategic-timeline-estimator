@@ -12,6 +12,7 @@ import { AdminTeamTimeOffSection } from "@/components/features/settings/AdminTea
 import { EmailNotificationsCard } from "@/components/features/settings/EmailNotificationsCard";
 import { ProfileForm } from "@/components/features/settings/ProfileForm";
 import { WeeklyHoursCard } from "@/components/features/settings/WeeklyHoursCard";
+import { ChangePasswordCard } from "@/components/features/settings/ChangePasswordCard";
 import { TwoFactorCard } from "@/components/features/settings/TwoFactorCard";
 import { TimeOffSettingsSection } from "@/components/features/settings/TimeOffSettingsSection";
 import { ZohoConnectionCard } from "@/components/features/settings/ZohoConnectionCard";
@@ -24,8 +25,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/store/auth-store";
 import { tourAnchor } from "@/lib/tours/ids";
@@ -159,31 +158,7 @@ export function SettingsClient({ requestedTab }: { requestedTab?: string }) {
           {...tourAnchor("settings.security")}
         >
           <TwoFactorCard />
-          <Card>
-            <CardHeader>
-              <CardTitle>Password</CardTitle>
-              <CardDescription>
-                Changing your password from here isn&apos;t wired yet — use
-                &quot;Forgot password?&quot; on the sign-in page.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="sec-pass">Password</Label>
-                <Input
-                  id="sec-pass"
-                  type="password"
-                  disabled
-                  placeholder="••••••••"
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                This app uses cookie-based sessions in production (
-                <span className="font-mono">httpOnly</span>). No password UI is
-                wired in this demo.
-              </p>
-            </CardContent>
-          </Card>
+          <ChangePasswordCard />
         </TabsContent>
       </Tabs>
     </div>

@@ -38,6 +38,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useTeamMembers } from "@/store/team-store";
+import { usePermissions } from "@/hooks/usePermissions";
 import { TASK_STATUS_DOT } from "@/lib/constants/task-status";
 import { cn } from "@/lib/utils";
 import type { Task, TeamMember } from "@/types/task.types";
@@ -106,6 +107,8 @@ export function TaskCard({
 }: TaskCardProps) {
   const [assignOpen, setAssignOpen] = React.useState(false);
   const teamMembers = useTeamMembers();
+  // Viewers read the board; members can't delete (RLS refuses both).
+  const { canEditTask, canDeleteTask } = usePermissions();
 
   const {
     attributes,
@@ -114,7 +117,7 @@ export function TaskCard({
     setNodeRef,
     transform,
     transition,
-  } = useSortable({ id: task.id });
+  } = useSortable({ id: task.id, disabled: !canEditTask });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -163,7 +166,12 @@ export function TaskCard({
         {...tourAnchor("board.card")}
       >
         <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex items-start justify-between px-1.5">
-          <div className="pointer-events-auto opacity-100 transition-opacity pointer-fine:md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+          <div
+            className={cn(
+              "pointer-events-auto opacity-100 transition-opacity pointer-fine:md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
+              !canEditTask && "invisible",
+            )}
+          >
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -219,15 +227,18 @@ export function TaskCard({
                   <Pencil className="size-4" />
                   Edit
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => onDelete(task.id)}
-                  className="gap-2"
-                >
-                  <Trash2 className="size-4" />
-                  Delete
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                {canDeleteTask ? (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => onDelete(task.id)}
+                    className="gap-2"
+                  >
+                    <Trash2 className="size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                ) : null}
+                {canEditTask ? <DropdownMenuSeparator /> : null}
+                {canEditTask ? (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="w-44">
@@ -248,6 +259,7 @@ export function TaskCard({
                     ))}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -318,7 +330,8 @@ export function TaskCard({
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                  disabled={!canEditTask}
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
                   aria-label={

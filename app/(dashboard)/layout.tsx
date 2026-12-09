@@ -14,9 +14,7 @@ import { TwoFactorReminder } from "@/components/features/tour/TwoFactorReminder"
 import { WorkspaceSync } from "@/components/layouts/workspace-sync";
 import { HolidayRefresh } from "@/components/layouts/holiday-refresh";
 import { UserGate } from "@/components/layouts/user-gate";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -63,12 +61,6 @@ export default function DashboardLayout({
               </span>
             </span>
           </Link>
-          <Badge
-            variant="outline"
-            className="hidden shrink-0 font-mono text-[0.65rem] lg:inline-flex"
-          >
-            {isSupabaseConfigured ? "Live" : "Demo"}
-          </Badge>
         </div>
 
         <Separator className="my-3 shrink-0 bg-border/60 lg:my-4" />

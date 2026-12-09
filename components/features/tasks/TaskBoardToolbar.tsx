@@ -237,6 +237,7 @@ export function TaskBoardToolbar({
               {selectedCount} selected
             </p>
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {canEditTask ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" variant="outline" size="sm">
@@ -254,7 +255,9 @@ export function TaskBoardToolbar({
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {backlogSprintMoveTargets &&
+              ) : null}
+              {canEditTask &&
+              backlogSprintMoveTargets &&
               backlogSprintMoveTargets.length > 0 &&
               onBulkMoveToSprint ? (
                 <DropdownMenu>

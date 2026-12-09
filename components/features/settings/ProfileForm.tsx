@@ -34,16 +34,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { tourAnchor } from "@/lib/tours/ids";
 import { AppHelp } from "@/components/common/app-help";
 
-function userToFormValues(u: {
-  name: string;
-  email: string;
-  avatar_url?: string;
-}): ProfileFormValues {
-  return {
-    name: u.name,
-    email: u.email,
-    avatar_url: u.avatar_url ?? "",
-  };
+function userToFormValues(u: { name: string; email: string }): ProfileFormValues {
+  return { name: u.name, email: u.email };
 }
 
 export function ProfileForm() {
@@ -55,7 +47,6 @@ export function ProfileForm() {
     handleSubmit,
     reset,
     watch,
-    setValue,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -68,7 +59,6 @@ export function ProfileForm() {
     reset(userToFormValues(useAuthStore.getState().user), { keepDirtyValues: true });
   }, [user.id, user.name, user.email, user.avatar_url, user.role, reset]);
 
-  const avatarWatch = watch("avatar_url");
   const nameWatch = watch("name");
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -137,7 +127,6 @@ export function ProfileForm() {
         return;
       }
       updateProfile({ avatar_url: data.publicUrl });
-      setValue("avatar_url", data.publicUrl, { shouldDirty: false });
       closeCropper();
       toast.success("Photo saved");
     } finally {
@@ -145,15 +134,34 @@ export function ProfileForm() {
     }
   };
 
+  // Also instant, like the upload. The old file stays in storage (harmless).
+  const removePhoto = async () => {
+    if (isSupabaseConfigured && user.authId) {
+      setUploading(true);
+      const { error } = await createClient()
+        .from("profiles")
+        .update({ avatar_url: null })
+        .eq("id", user.authId);
+      setUploading(false);
+      if (error) {
+        toast.error("Couldn't remove your photo", {
+          description: parseSupabaseError(error),
+        });
+        return;
+      }
+    }
+    updateProfile({ avatar_url: undefined });
+    toast.success("Photo removed");
+  };
+
   const onSubmit = async (data: ProfileFormValues) => {
     const name = data.name.trim();
-    const avatar_url = data.avatar_url?.trim() || undefined;
 
     if (isSupabaseConfigured && user.authId) {
       const supabase = createClient();
       const { error } = await supabase
         .from("profiles")
-        .update({ name, avatar_url: avatar_url ?? null })
+        .update({ name })
         .eq("id", user.authId);
       if (error) {
         toast.error("Couldn't save profile", {
@@ -161,8 +169,8 @@ export function ProfileForm() {
         });
         return;
       }
-      // Email is managed by Supabase Auth — keep the store name/avatar in step.
-      updateProfile({ name, avatar_url });
+      // Email is managed by Supabase Auth — keep the store name in step.
+      updateProfile({ name });
       reset(userToFormValues(useAuthStore.getState().user));
       toast.success("Profile updated");
       return;
@@ -171,7 +179,6 @@ export function ProfileForm() {
     updateProfile({
       name,
       email: data.email.trim(),
-      avatar_url,
     });
     reset(userToFormValues(useAuthStore.getState().user));
     toast.success("Profile updated", {
@@ -179,7 +186,7 @@ export function ProfileForm() {
     });
   };
 
-  const previewUrl = (avatarWatch ?? "").trim() || user.avatar_url;
+  const previewUrl = user.avatar_url;
   const previewName = (nameWatch ?? "").trim() || user.name;
   const initialsPreview = deriveInitials(previewName);
 
@@ -231,13 +238,25 @@ export function ProfileForm() {
                     <ImagePlus className="size-4" aria-hidden />
                     Upload photo
                   </Button>
+                  {user.avatar_url ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-muted-foreground"
+                      disabled={uploading}
+                      onClick={removePhoto}
+                    >
+                      Remove photo
+                    </Button>
+                  ) : null}
                   <p className="max-w-36 text-center text-xs text-muted-foreground">
                     PNG or JPG. Crop it, and it saves straight away.
                   </p>
                 </>
               ) : (
                 <p className="max-w-36 text-center text-xs text-muted-foreground">
-                  Preview updates as you type the image URL or name.
+                  Photo upload needs the live workspace.
                 </p>
               )}
             </div>
@@ -274,29 +293,6 @@ export function ProfileForm() {
                     {errors.email.message}
                   </p>
                 ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-avatar">Avatar image URL</Label>
-                <Input
-                  id="profile-avatar"
-                  type="url"
-                  inputMode="url"
-                  placeholder="https://…"
-                  autoComplete="off"
-                  aria-invalid={errors.avatar_url ? "true" : undefined}
-                  {...register("avatar_url")}
-                />
-                {errors.avatar_url ? (
-                  <p className="text-sm text-destructive" role="alert">
-                    {errors.avatar_url.message}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Optional. Use an <span className="font-mono">https://</span> link to a
-                    square image.
-                  </p>
-                )}
               </div>
 
               <Separator />
@@ -359,15 +355,6 @@ export function ProfileForm() {
               onClick={() => reset(userToFormValues(user))}
             >
               Discard
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-muted-foreground"
-              disabled={!(avatarWatch ?? "").trim()}
-              onClick={() => setValue("avatar_url", "", { shouldDirty: true })}
-            >
-              Clear avatar URL
             </Button>
           </div>
         </form>

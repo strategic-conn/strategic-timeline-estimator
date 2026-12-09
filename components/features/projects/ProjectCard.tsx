@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { usePermissions } from "@/hooks/usePermissions";
-import { TEAM_MEMBERS } from "@/lib/dummy/tasks.data";
+import { useTeamMembers } from "@/store/team-store";
 import { copyTextToClipboard, projectShareUrl } from "@/lib/utils/share-links";
 import { cn } from "@/lib/utils";
 import { useSprintsStore } from "@/store/sprints-store";
@@ -42,11 +42,10 @@ export interface ProjectCardProps {
   onDelete: (project: Project) => void;
 }
 
-function ownerName(ownerId: string | null) {
+function ownerName(ownerId: string | null, members: { id: string | number; name: string }[]) {
   if (!ownerId) return "Former member";
-  // Demo owners are stringified TEAM_MEMBERS ids; live owners are profile UUIDs.
-  const demo = TEAM_MEMBERS.find((m) => String(m.id) === ownerId);
-  return demo?.name ?? "You";
+  // From the team store: demo ids and live profile UUIDs both match String(id).
+  return members.find((m) => String(m.id) === ownerId)?.name ?? "—";
 }
 
 export function ProjectCard({
@@ -56,6 +55,7 @@ export function ProjectCard({
   onDelete,
 }: ProjectCardProps) {
   const { canEditProject, canDeleteProject } = usePermissions();
+  const members = useTeamMembers();
   const sprintCount = useSprintsStore(
     (s) => s.sprints.filter((sp) => sp.project_id === project.id).length
   );
@@ -166,7 +166,7 @@ export function ProjectCard({
             </Badge>
           ) : null}
           <span className="text-xs text-muted-foreground">
-            Owner: {ownerName(project.owner_id)}
+            Owner: {ownerName(project.owner_id, members)}
           </span>
         </div>
       </CardHeader>
