@@ -130,6 +130,12 @@ const HELP = {
           module, as on the PDF.
         </p>
         <p>
+          <strong>Download CSV</strong>{" "}gives the tasks as a spreadsheet (hours,
+          no prices). Edit it and{" "}<strong>Upload CSV</strong>: rows match by
+          their ID, a row without one is a new task, a missing row is removed.
+          You see the changes before anything is applied.
+        </p>
+        <p>
           <strong>Depends on</strong>{" "}(in a row&apos;s details) makes that
           work wait: it starts the working day after the rows it depends on
           finish. Rows with no dependency run side by side. Generated rows come
@@ -468,6 +474,12 @@ const HELP = {
           one) and attaches this PDF. You see exactly what will be written
           before anything is sent, and nothing in Zoho can be deleted from
           here, so check the preview.
+        </p>
+        <p>
+          <strong>Team review</strong>{" "}comes first: a developer checks the
+          hours (and a creative too, when there is design work). They see hours
+          only, never prices, and send their changes back for you to accept.
+          Send to Zoho and Approve wait until then; an admin can skip it.
         </p>
       </>
     ),

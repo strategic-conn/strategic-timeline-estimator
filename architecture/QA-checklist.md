@@ -492,6 +492,23 @@ Needs `ANTHROPIC_API_KEY` on the server. Use a TEST client and a made-up brief; 
 - [ ] **Estimated vs actual:** once a project's catalog tasks are Done with time logged, a new Esther draft for similar work may size those tasks closer to what they really took, and its note says so; never above 3× or below 0.5× the catalog hours.
 - [ ] **Past estimates (admin):** Settings → Workspace → *Esther's past estimates* → Upload past estimates (several at once: Word, Excel, CSV, PDF). Each file says "reading…", then "N lines · H h" or why it wasn't added (not an estimate, wrong type, over 4 MB). Open a row: the lines Esther kept, with no client names, emails, sites or phone numbers. Delete asks first. A manager sees the list but no Upload or Delete. A new Esther draft on the same platform says "+ N uploaded past estimates" on its Drafted by Esther card.
 
+## 👀 Team review of an estimate + CSV (0056)
+
+Needs `npm run db:push` (0056). Without it the Team review card is hidden and nothing is gated.
+
+- [ ] Estimate with IT lines only → Review tab shows **Team review · needed from Development**; with a Creative line too → "Development and Creative".
+- [ ] **Request review** → people holding an IT key are marked *Suggested* and one is pre-ticked; pick one → they get a bell + email linking to `/reviews/<id>`.
+- [ ] As a **manager** (not admin): Send to Zoho and setting status **Approved** show "Needs a team review first" and do nothing.
+- [ ] As an **admin**: the same two actions ask **Skip the team review?** → Continue works.
+- [ ] As the **reviewer (member)**: `/reviews` lists it; the page shows hours, roles, tiers — **no $ amount or rate anywhere** (also check the response of `GET /api/estimate-reviews/<id>`).
+- [ ] Reviewer opens someone else's review id → "Review not found".
+- [ ] Reviewer changes an hour, adds a task, removes a task → "Your changes" lists all three → **Send back with changes** → creator gets a bell + email; the page turns read-only.
+- [ ] Creator: row shows **Ready for you** → **See changes** → **Accept changes** → lines updated, that discipline's "Hours to confirm" tags gone; Send to Zoho unblocked once every discipline is accepted.
+- [ ] **Send back with a note** (from See changes) or **Ask again** (accepted row) → reviewer gets a fresh copy, the gate closes again.
+- [ ] **CSV (editor, Line items tab):** Download CSV → edit in Excel (change a Total hours, delete a row, add a row with no ID) → Upload CSV → preview shows changed / added / removed → Apply. A bad role shows the error and **Apply** stays disabled.
+- [ ] **CSV (reviewer page):** the same round trip changes only the reviewer's copy until Send back.
+- [ ] Approved estimate: no Request review button, no Upload CSV.
+
 ## 🔌 Zoho CRM
 
 ### Connection

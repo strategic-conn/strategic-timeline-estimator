@@ -117,6 +117,7 @@ app/
 │   ├── team/
 │   ├── settings/                             # profile, time-off, admin team time-off
 │   ├── setup/                                # newcomer "set up your profile" (ProfileSetup)
+│   ├── reviews/                              # estimate reviews for devs / creatives (hours only) — list + [reviewId]
 │   ├── tasks/page.tsx                         # top-level tasks entry
 │   ├── error.tsx · loading.tsx               # route-level states
 │   └── layout.tsx
@@ -207,6 +208,7 @@ supabase/               # migrations/ 0001 schema · 0002 rls · 0003–0009 men
                         #   0053 workspace_settings (one row: sprint length in weeks; admin-set)
                         #   0054 proposals.context (Setup's goal / redesign / regulated industry)
                         #   0055 esther_references (uploaded past estimates; admin writes, manager reads)
+                        #   0056 estimate_reviews (dev / creative review of an estimate's hours)
                         #   + README - `npm run db:push`
 project-csv/            # Project_Pricing_Workbook_v3.xlsx — source for the catalog + hourly rates
                         #   (the older "tasks and integration.xlsx" is superseded)
@@ -318,6 +320,7 @@ gives you both the type and the validator. Works seamlessly with React Hook Form
 | `holiday_settings` (federal holiday → worked?) | select (everyone) / upsert (admin) | `holiday-settings-store` → `setWorkingHolidays` (Settings → Workspace → Holidays) | Wired — no realtime, on purpose |
 | `workspace_settings` (one row: `sprint_weeks`) | select (everyone) / upsert (admin) | `workspace-settings-store` (Settings → Workspace → Sprint length) | Wired — no realtime, read on load |
 | `esther_references` (uploaded past estimates → lines, names removed) | select (admin+manager) / insert + delete (admin) via `/api/esther/references` | `useEstherReferences` (Settings → Workspace → Esther's past estimates) | Wired — needs `0055` applied |
+| `estimate_reviews` (who reviews an estimate's hours + their copy) | creator: select / upsert / update / delete (admin+manager, RLS); reviewer: `/api/estimate-reviews` (service key, own rows only) | `useEstimateReviews` (editor) · `ReviewsList` / `ReviewEditor` (/reviews) | Wired — needs `0056` applied |
 | `tour_progress` (tour seen: version + completed/dismissed) | select / upsert / delete (self only) | `tour-store` (? menu, welcome, checklist dismissal) | Wired — no realtime, on purpose |
 
 **Server-side proposal export** (`GET /proposals/:id/export` in the old plan) → still optional; a
@@ -929,6 +932,48 @@ kept in step, keyed on **`tasks.source_line_item_id`** ↔ `proposals.line_items
    row is **one** toast rather than three. Without it the drift was only
    discoverable by going back to the estimate, which is the one place nobody
    looks while rescheduling.
+
+### Team review of an estimate + CSV (0056, decided 2026-12-15)
+
+Before an estimate goes to Zoho or is approved, the people who'll do the work
+check its hours. Rules in **`lib/estimator/review.ts`** (pure,
+`e2e/estimate-review.spec.ts`), shared by the editor, the reviewer page and the API.
+
+ - **Who must review is derived from the lines** (`requiredDisciplines`):
+   any IT / QA Tester line → a **developer**, any Creative line → a
+   **creative**; PM / Coordinator lines need nobody. The creator picks the
+   people (Review tab → **Team review** → *Request review*); holders of a
+   matching work key are marked *Suggested* (`holdsDiscipline`), one pre-ticked.
+ - **Reviewers see hours only** — title, role + level, tier, quantity, hours
+   (`ReviewLine`), never a rate or price. They are usually members, who can't
+   read `proposals`, so they go through **`/api/estimate-reviews`** (service
+   key, ONLY rows where `reviewer_id` = caller; others 404) at **`/reviews`**
+   and **`/reviews/[id]`** (`ReviewEditor`). No nav entry: the bell / email
+   link is the way in.
+ - **They edit a COPY** (`proposed_lines`; `base_lines` = what was sent):
+   change hours / roles / tiers, add and remove tasks, a note, then **Send
+   back** (`pending → submitted`, compare-and-set) — bell + email to the creator.
+ - **The creator accepts the DIFF** (`diffLines(base, proposed)` →
+   `applyLineChanges` onto the estimate's CURRENT lines, so their own edits
+   meanwhile survive; a line they deleted is skipped). A role change
+   re-snapshots that role's rate as of now; that discipline's lines become
+   `hours_confirmed`. One `line_items` write (`setLineItems`). **Send back with
+   a note** / **Ask again** re-sends a fresh copy (upsert → `pending`).
+ - **The gate** (`reviewGate`): every required discipline has an ACCEPTED
+   review and none is still open. Until then **Send to Zoho** and setting the
+   status to **Approved** toast "Needs a team review first"; an **admin** gets
+   *Skip the team review?* instead. Not gated: frozen (approved/billed)
+   estimates, demo mode, a workspace without 0056 (card hidden), and the
+   won-deal auto-approval (`applyDealStage`) — winning the deal is the client's
+   decision, not ours. **Known limit:** the creator's own edits after acceptance
+   don't reopen the gate.
+ - **CSV round trip** (`linesToCsv` / `csvToLines`, RFC 4180, BOM for Excel):
+   **Download CSV / Upload CSV** on the editor's Line items tab and on the
+   reviewer page. Columns ID · Phase / module · Task · Role · Level · Tier ·
+   Quantity · Hours per unit · Total hours. Rows match by **ID**; no / unknown
+   ID = new task; a task missing from the file is removed; editing only *Total
+   hours* works back the hours per unit. Always a preview (`ReviewChangesDialog`)
+   before anything changes; any row error disables Apply. No prices in the file.
 
 ### Let Esther estimate (AI draft from the client's document, 2026-11-21)
 
@@ -2679,6 +2724,9 @@ a one-time token) and walks the way out end to end, including both refusals.
 | Own onboarding tour progress | Yes | Yes | Yes | Yes |
 | Let Esther estimate (AI draft from a document) | Yes | Yes | No | No |
 | Upload / delete Esther's past estimates | Yes | No (reads) | No | No |
+| Request / accept an estimate review | Yes | Yes | No | No |
+| Review an estimate's hours (when asked) | Yes | Yes | Yes | Yes (never suggested) |
+| Skip the team review (Send to Zoho / Approve) | Yes, after a confirm | No | No | No |
 
 > **Estimator** uses the same gates as **Export proposals** — use `canExportProposals` in the UI.
 > **Offboarding** (deactivate/reactivate + permanent delete) and **invites** are admin-only, via

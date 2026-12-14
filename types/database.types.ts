@@ -181,6 +181,76 @@ export type Database = {
           },
         ]
       }
+      estimate_reviews: {
+        Row: {
+          accepted_at: string | null
+          base_lines: Json
+          discipline: string
+          id: string
+          proposal_id: string
+          proposed_lines: Json
+          reply_note: string
+          request_note: string
+          requested_at: string
+          requested_by: string | null
+          reviewer_id: string
+          status: string
+          submitted_at: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          base_lines?: Json
+          discipline: string
+          id?: string
+          proposal_id: string
+          proposed_lines?: Json
+          reply_note?: string
+          request_note?: string
+          requested_at?: string
+          requested_by?: string | null
+          reviewer_id: string
+          status?: string
+          submitted_at?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          base_lines?: Json
+          discipline?: string
+          id?: string
+          proposal_id?: string
+          proposed_lines?: Json
+          reply_note?: string
+          request_note?: string
+          requested_at?: string
+          requested_by?: string | null
+          reviewer_id?: string
+          status?: string
+          submitted_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimate_reviews_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_reviews_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estimate_reviews_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holiday_settings: {
         Row: {
           name: string

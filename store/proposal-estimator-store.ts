@@ -1153,6 +1153,12 @@ interface ProposalEstimatorState {
     id: string,
     next: ReturnType<typeof repriceToCurrentRates>,
   ) => void;
+  /**
+   * Replace the line items in one write — a team review accepted or a CSV
+   * uploaded (`applyLineChanges`, lib/estimator/review.ts), applied exactly as
+   * previewed.
+   */
+  setLineItems: (id: string, lines: ProposalLineItem[]) => void;
   /** Move a proposal through its approval lifecycle (draft/sent/approved/rejected). */
   setProposalStatus: (id: string, status: ProposalStatus) => void;
   /**
@@ -1593,6 +1599,17 @@ export const useProposalEstimatorStore = create<ProposalEstimatorState>()(
           ),
         }));
         persistQuoteDoc(id, get, ["discovery"]);
+      },
+
+      setLineItems: (id, lines) => {
+        set((s) => ({
+          proposals: s.proposals.map((p) =>
+            p.id === id
+              ? { ...p, line_items: lines, updated_at: new Date().toISOString() }
+              : p,
+          ),
+        }));
+        persistQuoteDoc(id, get, ["line_items"]);
       },
 
       applyCurrentRates: (id, next) => {

@@ -5,8 +5,8 @@
     "subtitle": "Every actor, route, store, Supabase table, trigger, realtime channel and external service — and the flows that connect them. Pick a flow to trace the path; click any node to see its files.",
     "stack": "Next.js 16 (App Router) · React 19 · TypeScript · Zustand 5 (synced-store bridge) · Supabase (Auth · Postgres · RLS · Realtime · Storage) · Zoho CRM (OAuth2, read + 3 allow-listed writes) · PBS billing (create-only) · Tailwind 4 / shadcn",
     "repoRoot": "timeline-estimator-project-management-tool",
-    "mappedFrom": "Static code analysis of app/, store/, hooks/, lib/, components/, supabase/migrations/ (52 migrations).",
-    "dateMapped": "2026-11-02",
+    "mappedFrom": "Static code analysis of app/, store/, hooks/, lib/, components/, supabase/migrations/ (56 migrations).",
+    "dateMapped": "2026-12-15",
     "modeSwitch": "isSupabaseConfigured (lib/supabase/config.ts): NEXT_PUBLIC_SUPABASE_* present -> live Supabase (this map); absent -> Zustand + localStorage demo with DUMMY_* seeds.",
     "redirects": [
       "/tasks -> /projects",
@@ -1644,6 +1644,40 @@
       "files": [
         "lib/esther/estimate/server.ts"
       ]
+    },
+    {
+      "id": "s-reviews",
+      "layer": "surfaces",
+      "label": "/reviews · /reviews/[id]",
+      "sub": "ReviewsList · ReviewEditor",
+      "purpose": "A developer / creative checks an estimate's hours: edits their own COPY (title, role/level, tier, qty, hours; add/remove), CSV download/upload with a preview, then 'Send back'. Hours only — never a rate or price. Reached from the bell / email link.",
+      "files": [
+        "components/features/reviews/ReviewEditor.tsx",
+        "components/features/reviews/ReviewsList.tsx"
+      ]
+    },
+    {
+      "id": "api-reviews",
+      "layer": "bridge",
+      "label": "/api/estimate-reviews (+ /[id])",
+      "sub": "service-role, own rows only",
+      "purpose": "GET list / GET one / PUT {lines, note, submit}. Any signed-in user, but only rows where reviewer_id = caller (others 404). Reads proposals with the service key and returns title/client/platform only. PUT cleans lines (cleanReviewLines) and compare-and-sets status pending → submitted.",
+      "files": [
+        "app/api/estimate-reviews/route.ts",
+        "app/api/estimate-reviews/[id]/route.ts",
+        "lib/estimator/review-server.ts"
+      ]
+    },
+    {
+      "id": "t-estimate-reviews",
+      "layer": "data",
+      "label": "estimate_reviews",
+      "sub": "0056",
+      "purpose": "proposal_id, reviewer_id, discipline dev/creative, status pending/submitted/accepted, request/reply notes, base_lines + proposed_lines (hours-only jsonb). RLS: admin+manager read/write, reviewer reads own; reviewers write only through the API. requested_by/requested_at trigger-stamped. Gate rule: lib/estimator/review.ts reviewGate.",
+      "files": [
+        "supabase/migrations/0056_estimate_reviews.sql",
+        "lib/estimator/review.ts"
+      ]
     }
   ],
   "edges": [
@@ -2946,6 +2980,26 @@
       "from": "s-esther-estimate",
       "to": "st-proposals",
       "label": "createEstimateFromEsther"
+    },
+    {
+      "from": "s-proposals",
+      "to": "t-estimate-reviews",
+      "label": "request / accept review (RLS)"
+    },
+    {
+      "from": "s-reviews",
+      "to": "api-reviews",
+      "label": "read + save copy"
+    },
+    {
+      "from": "api-reviews",
+      "to": "t-estimate-reviews",
+      "label": "service-role, own rows"
+    },
+    {
+      "from": "api-reviews",
+      "to": "t-proposals",
+      "label": "title/platform only"
     }
   ],
   "flows": [
@@ -4553,6 +4607,60 @@
           ]
         }
       ]
+    },
+    {
+      "id": "f-est-review",
+      "name": "Team review of an estimate",
+      "actor": "Admin / Manager + developer / creative",
+      "summary": "Creator requests a review (dev for IT/QA lines, creative for Creative lines) → reviewer edits a copy of the hours → sends back → creator accepts the diff onto the current lines. Send to Zoho + Approve wait for it (admin can skip after a confirm).",
+      "steps": [
+        {
+          "n": 1,
+          "from": "a-manager",
+          "to": "s-proposals",
+          "action": "Review tab → Team review → Request review (key holders suggested)",
+          "files": [
+            "components/features/proposals/EstimateReview.tsx"
+          ]
+        },
+        {
+          "n": 2,
+          "from": "s-proposals",
+          "to": "t-estimate-reviews",
+          "action": "upsert rows with base_lines = proposed_lines = toReviewLines(); bell + email to each reviewer",
+          "files": [
+            "hooks/useEstimateReviews.ts"
+          ]
+        },
+        {
+          "n": 3,
+          "from": "a-member",
+          "to": "s-reviews",
+          "action": "Opens /reviews/[id], edits hours / adds / removes (or CSV), Send back",
+          "files": [
+            "components/features/reviews/ReviewEditor.tsx"
+          ]
+        },
+        {
+          "n": 4,
+          "from": "s-reviews",
+          "to": "api-reviews",
+          "action": "PUT {lines, note, submit:true} → status submitted; bell + email to the creator",
+          "files": [
+            "app/api/estimate-reviews/[id]/route.ts"
+          ]
+        },
+        {
+          "n": 5,
+          "from": "a-manager",
+          "to": "s-proposals",
+          "action": "See changes → Accept: applyLineChanges onto CURRENT lines, confirms that discipline's hours, one line_items write",
+          "files": [
+            "lib/estimator/review.ts",
+            "store/proposal-estimator-store.ts"
+          ]
+        }
+      ]
     }
   ],
   "invariants": [
@@ -4687,7 +4795,8 @@
     "Review -> Timeline on an estimate draws the people plan task by task with GanttClient's plan prop (same chart as the project page); each task's planned risk-buffer hours are its amber striped bar end. Manual keeps DiscoveryGantt.",
     "Esther output is trusted for shape only: catalog lines take name/hours/role from the catalog, unknown ids become custom lines, custom hours are clamped and start unconfirmed, and PM/QA lines come from missingRoleLine — never from the model (lib/esther/estimate/build.ts).",
     "\"Let Esther estimate\" writes nothing until the end: scan and draft routes are read-only, and the estimate is inserted once (awaited) before the editor opens.",
-    "Esther never sends a past estimate title or client name to Anthropic: past estimates are numbered and every line is scrubbed (lib/esther/estimate/history.ts anonymize). Only approved estimates and done tasks with logged time are used as reference."
+    "Esther never sends a past estimate title or client name to Anthropic: past estimates are numbered and every line is scrubbed (lib/esther/estimate/history.ts anonymize). Only approved estimates and done tasks with logged time are used as reference.",
+    "Estimate review: reviewers never read proposals — /api/estimate-reviews returns hours only, and only their own rows. Send to Zoho and Approve need reviewGate().ok (every discipline on the lines has an accepted review, none open); an admin can skip after a confirm. The won-deal auto-approval is not gated."
   ],
   "permissionsMatrix": {
     "columns": [
@@ -4856,6 +4965,26 @@
           "No"
         ],
         "rls": "server: requireZohoReader tier in /api/esther/*; proposals RLS for the insert"
+      },
+      {
+        "cap": "Request / accept an estimate review",
+        "v": [
+          "Yes",
+          "Yes",
+          "No",
+          "No"
+        ],
+        "rls": "0056 estimate reviews write (admin+manager)"
+      },
+      {
+        "cap": "Review an estimate's hours (when asked)",
+        "v": [
+          "Yes",
+          "Yes",
+          "Yes",
+          "Yes*"
+        ],
+        "rls": "/api/estimate-reviews: own rows only (*viewers are never suggested)"
       }
     ]
   }

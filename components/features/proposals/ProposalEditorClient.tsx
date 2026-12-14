@@ -139,6 +139,19 @@ import {
 import { withQuoteAnswers } from "@/lib/discovery/context-inputs";
 import { isCustomLine, needsDevConfirm } from "@/lib/estimator/send-checks";
 import { BeforeYouSendCard } from "@/components/features/proposals/BeforeYouSendCard";
+import {
+  csvFilename,
+  EstimateReviewCard,
+  LinesCsvActions,
+  ReviewChangesDialog,
+} from "@/components/features/proposals/EstimateReview";
+import { useEstimateReviews } from "@/hooks/useEstimateReviews";
+import {
+  applyLineChanges,
+  reviewGate,
+  toReviewLines,
+  type LineChanges,
+} from "@/lib/estimator/review";
 import { EstherDraftCard } from "@/components/features/esther-estimate/EstherDraftCard";
 import { syncDiscoveryToQuote } from "@/lib/discovery/platform-sync";
 import {
@@ -251,7 +264,7 @@ function groupLinesByModule(
 export function ProposalEditorClient({
   proposalId,
 }: ProposalEditorClientProps) {
-  const { canExportProposals } = usePermissions();
+  const { canExportProposals, role } = usePermissions();
   // Booked time off, folded into every timeline this page draws.
   const teamCalendar = useTeamCalendar();
   const router = useRouter();
@@ -330,6 +343,36 @@ export function ProposalEditorClient({
   const hydrated = isSupabaseConfigured ? liveLoaded : persistHydrated;
   const [catalogOpen, setCatalogOpen] = React.useState(false);
   const [tab, setTab] = React.useState("scope");
+
+  // Team review (0056): Send to Zoho and Approve wait for it; an admin may
+  // skip it after a confirm. Off in demo mode and until 0056 is applied.
+  const reviewApi = useEstimateReviews(quote);
+  const editorRates = useHourlyRatesStore((s) => s.rates);
+  const setLineItems = useProposalEstimatorStore((s) => s.setLineItems);
+  const [reviewOverride, setReviewOverride] = React.useState<null | (() => void)>(null);
+  const [csvImport, setCsvImport] = React.useState<null | {
+    changes: LineChanges;
+    errors: string[];
+  }>(null);
+  const reviewBlocked = Boolean(
+    quote &&
+      reviewApi.loaded &&
+      !reviewApi.notSetUp &&
+      !quoteIsFrozen(quote) &&
+      !reviewGate(reviewApi.reviews, quote.line_items, quote.platform).ok,
+  );
+  const guardReview = (action: () => void) => {
+    if (!reviewBlocked) return action();
+    if (role === "admin") {
+      setReviewOverride(() => action);
+      return;
+    }
+    toast.error("Needs a team review first", {
+      description:
+        "A developer (and a creative, if there's design work) must check the hours and you must accept their review. See Team review on the Review tab.",
+      action: { label: "Go to Review", onClick: () => setTab("review") },
+    });
+  };
   const [reviewTab, setReviewTab] = React.useState("preview");
   // Before you send → "Add assumptions": bumping this re-keys the card so it
   // opens in edit mode (it was already on screen, so switching tabs did nothing).
@@ -759,7 +802,9 @@ export function ProposalEditorClient({
               <Select
                 value={quote.status}
                 onValueChange={(v) =>
-                  setProposalStatus(quote.id, v as ProposalStatus)
+                  v === "approved" && quote.status !== "approved"
+                    ? guardReview(() => setProposalStatus(quote.id, "approved"))
+                    : setProposalStatus(quote.id, v as ProposalStatus)
                 }
               >
                 <SelectTrigger size="sm" className="w-32" {...tourAnchor("estimate.status")}>
@@ -1584,6 +1629,12 @@ export function ProposalEditorClient({
                     Use the questionnaire
                   </Button>
                 ) : null}
+                <LinesCsvActions
+                  before={toReviewLines(quote.line_items, quote.platform)}
+                  filename={csvFilename(quote.title)}
+                  canUpload={!quoteIsFrozen(quote)}
+                  onImport={({ changes, errors }) => setCsvImport({ changes, errors })}
+                />
                 <EstimatorHelp section="lineItems" className="absolute right-0 top-0 sm:static" />
               </div>
             </div>
@@ -1908,7 +1959,7 @@ export function ProposalEditorClient({
                       });
                       return;
                     }
-                    setSendOpen(true);
+                    guardReview(() => setSendOpen(true));
                   }}
                   {...tourAnchor("estimate.send-zoho")}
                 >
@@ -1959,6 +2010,7 @@ export function ProposalEditorClient({
                 </Button>
               </div>
             ) : null}
+            <EstimateReviewCard quote={quote} api={reviewApi} frozen={quoteIsFrozen(quote)} />
             <BeforeYouSendCard
               quote={quote}
               onFix={(where) => {
@@ -2147,6 +2199,48 @@ export function ProposalEditorClient({
         }}
         afterPo={handleConvert}
       />
+
+      <ReviewChangesDialog
+        open={csvImport !== null}
+        onOpenChange={(o) => !o && setCsvImport(null)}
+        title="Upload CSV"
+        description="Rows are matched to tasks by the ID column. A row without an ID is a new task; a task missing from the file is removed. Nothing changes until you apply."
+        changes={csvImport?.changes ?? null}
+        errors={csvImport?.errors}
+        applyLabel="Apply changes"
+        onApply={() => {
+          if (!csvImport) return;
+          setLineItems(
+            quote.id,
+            applyLineChanges(quote.line_items, csvImport.changes, quote.platform, editorRates),
+          );
+          setCsvImport(null);
+          toast.success("Tasks updated from the CSV");
+        }}
+      />
+
+      <AlertDialog open={reviewOverride !== null} onOpenChange={(o) => !o && setReviewOverride(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Skip the team review?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Nobody has finished reviewing this estimate&apos;s hours yet. As an admin you can go ahead anyway.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const go = reviewOverride;
+                setReviewOverride(null);
+                go?.();
+              }}
+            >
+              Continue without review
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ZohoSendDialog
         open={sendOpen}
