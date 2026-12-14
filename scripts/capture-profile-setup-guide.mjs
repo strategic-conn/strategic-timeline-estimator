@@ -92,7 +92,7 @@ async function shot(page, name, around, pad = { x: 90, y: 40 }) {
   await page.screenshot({
     path: `${OUT}/${name}.png`,
     fullPage: true,
-    clip: { x, y, width: Math.min(W - x, b.width + 2 * pad.x), height: b.height + 2 * pad.y },
+    clip: { x, y, width: Math.min(W - x, b.width + 2 * pad.x), height: Math.min(pad.maxH ?? Infinity, b.height + 2 * pad.y) },
   });
   await page.evaluate(() => document.getElementById("guide-ov")?.remove());
   console.log("shot", name);
@@ -132,20 +132,18 @@ try {
     headers: { ...H, Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify([{ email, role: "member" }]),
   });
-  const u = await (
-    await fetch(`${url}/auth/v1/admin/users`, {
+  // A real invite, minus the email: generate_link makes the invited (not yet
+  // confirmed) user and returns the token the invite email would carry.
+  const inv = await (
+    await fetch(`${url}/auth/v1/admin/generate_link`, {
       method: "POST",
       headers: H,
-      body: JSON.stringify({ email, password, email_confirm: true }),
+      body: JSON.stringify({ type: "invite", email, data: { name: "Jamie Cruz" } }),
     })
   ).json();
-  if (!u?.id) throw new Error("couldn't create user: " + JSON.stringify(u));
-  userId = u.id;
-  await fetch(`${url}/rest/v1/profiles?id=eq.${userId}`, {
-    method: "PATCH",
-    headers: H,
-    body: JSON.stringify({ name: "Jamie Cruz", role: "member", confirmed_at: new Date().toISOString() }),
-  });
+  userId = inv.id ?? inv.user?.id ?? null;
+  const tokenHash = inv.hashed_token ?? inv.properties?.hashed_token;
+  if (!userId || !tokenHash) throw new Error("couldn't invite: " + JSON.stringify(inv).slice(0, 300));
 
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
   // Nothing this account does may reach the real team.
@@ -154,22 +152,61 @@ try {
   );
   await ctx.route("**/api/notifications/email", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
   const page = await ctx.newPage();
+  const tidy = () =>
+    page.evaluate(() => {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode())
+        n.nodeValue = n.nodeValue.replace(/jamie\.cruz\.[a-z0-9]+@example\.test/g, "jamie.cruz@example.com");
+      for (const el of document.querySelectorAll("input"))
+        if (/@example\.test$/.test(el.value)) el.value = "jamie.cruz@example.com";
+    });
 
-  // 1. Sign in
-  await page.goto(`${BASE}/login`);
+  // 1a. The invite email, as the template in supabase/email-templates renders it.
+  const mail = await ctx.newPage();
+  await mail.setViewportSize({ width: 760, height: 900 });
+  const tpl = readFileSync(resolve(ROOT, "supabase/email-templates/invite.html"), "utf8")
+    .replace(/<!--[\s\S]*?-->/, "")
+    .replace(/\{\{ if \.Data\.name \}\}[\s\S]*?\{\{ end \}\}/g, " Jamie")
+    .replace(/\{\{ \.SiteURL \}\}/g, "https://app.example.com")
+    .replace(/\{\{ \.TokenHash \}\}/g, "a1b2c3")
+    .replace(/\{\{ \.Email \}\}/g, "jamie.cruz@example.com");
+  await mail.setContent(tpl, { waitUntil: "load" });
+  await mail.evaluate(() => {
+    const head = document.createElement("div");
+    head.style.cssText = "font:14px Segoe UI,Arial,sans-serif;color:#3f3f46;background:#fff;border-bottom:1px solid #e4e4e7;padding:14px 22px;line-height:1.6";
+    head.innerHTML = "<b>From:</b> Strategic Estimator &lt;no-reply@mail.strategicsuite.net&gt;<br><b>Subject:</b> You're invited to Strategic Estimator";
+    document.body.prepend(head);
+  });
+  const accept = mail.getByRole("link", { name: /accept invitation/i }).first();
+  await snap(mail, "01a-invite-email", "body", { x: 0, y: 0, maxH: 500 }, [{ n: 1, at: accept, side: "right", gap: 80 }]);
+  await mail.close();
+
+  // 1b. The link opens our Continue page (scanner-safe: nothing is spent until the click).
+  await page.goto(`${BASE}/auth/confirm?token_hash=${tokenHash}&type=invite&next=/accept-invite`);
+  const cont = page.getByRole("button", { name: "Continue" });
+  await cont.waitFor({ timeout: 120_000 });
   await page.waitForFunction(() => {
-    const f = document.querySelector("form");
-    return !!f && Object.keys(f).some((k) => k.startsWith("__react"));
-  }, null, { timeout: 120_000 });
-  await page.locator("#email").fill(email.replace(`.${run}`, "")); // a tidy address for the picture
-  await page.locator("#password").fill(password);
-  await snap(page, "01-sign-in", "form", { x: 110, y: 120 }, [
-    { n: 1, at: "#email", side: "left" },
-    { n: 2, at: "#password", side: "left" },
-    { n: 3, at: page.getByRole("button", { name: /sign in/i }), side: "left" },
+    const b = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Continue");
+    return b && !b.disabled;
+  }, null, { timeout: 60_000 });
+  const card = cont.locator("xpath=ancestor::*[@data-slot='card'][1]");
+  await snap(page, "01b-continue", card, { x: 110, y: 50 }, [{ n: 1, at: cont, side: "left", gap: 70 }]);
+  await cont.click();
+
+  // 1c. Choose a password.
+  await page.waitForURL("**/accept-invite", { timeout: 60_000 });
+  await page.locator("#invite-password").waitFor();
+  await page.getByText(/Finish setting up/).waitFor({ timeout: 30_000 });
+  await page.locator("#invite-password").fill(password);
+  await page.locator("#invite-confirm").fill(password);
+  await tidy();
+  const save = page.locator("form").getByRole("button").last();
+  await snap(page, "01c-password", "form", { x: 110, y: 130 }, [
+    { n: 1, at: "#invite-password", side: "left" },
+    { n: 2, at: "#invite-confirm", side: "left" },
+    { n: 3, at: save, side: "left" },
   ]);
-  await page.locator("#email").fill(email);
-  await page.getByRole("button", { name: /sign in/i }).click();
+  await save.click();
   await page.waitForURL(/\/dashboard/, { timeout: 60_000 });
 
   // 2. The dialog on the dashboard

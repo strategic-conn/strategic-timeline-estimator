@@ -2440,7 +2440,8 @@ place each thing is saved. Viewers skip skills + hours.
    `e2e/tours.spec.ts` (setup → Finish → welcome tour → checklist).
  - **Newcomer guide:** `docs/Profile-Setup-Guide.html` / `.pdf` (2026-12-15),
    screenshots with numbered arrows in `docs/profile-setup-guide/`. They are
-   real captures: when the setup page or the sign-in/welcome dialogs change,
+   real captures, starting from a real invite token (email template → Continue →
+   password → setup): when any of those screens change,
    retake them with `node scripts/capture-profile-setup-guide.mjs` (dev server
    on :3000; a throwaway member, deleted after, its notifications never sent),
    then `node scripts/render-qa-pdf.mjs docs/Profile-Setup-Guide.html`.
