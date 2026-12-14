@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Strategic Estimator — Setting up your profile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  /* Source for docs/Profile-Setup-Guide.pdf. Screenshots live in
+     docs/profile-setup-guide/ (retake: scripts/capture-profile-setup-guide.mjs).
+     Print with `node scripts/render-qa-pdf.mjs docs/Profile-Setup-Guide.html`.
+     Keep it plain: one short line per red number. */
+  @page { size: A4; margin: 15mm 18mm 16mm; }
+  :root { --ink: #17181c; --muted: #5f6470; --line: #e3e5ea; --soft: #f6f7f9; --accent: #4f39f6; --mark: #e11d48; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 11.5pt/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+  h1, h2 { font-family: "Inter Tight", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; }
+  h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 3mm; }
+  .lede { font-size: 12.5pt; color: var(--muted); margin: 0 0 6mm; }
+  section { break-inside: avoid; margin: 0 0 9mm; }
+  h2 { font-size: 15pt; margin: 0 0 2.5mm; display: flex; align-items: center; gap: 3mm; }
+  h2 .n { font-size: 10pt; color: #fff; background: var(--accent); border-radius: 50%; width: 7mm; height: 7mm; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  ol.marks { list-style: none; margin: 0 0 3.5mm; padding: 0; }
+  ol.marks li { display: flex; gap: 3mm; margin: 1.5mm 0; align-items: baseline; }
+  .m { flex: none; width: 5.5mm; height: 5.5mm; border-radius: 50%; background: var(--mark); color: #fff; font: 700 9pt/5.5mm "Segoe UI", Arial, sans-serif; text-align: center; transform: translateY(0.7mm); }
+  p { margin: 0 0 2.5mm; }
+  img { display: block; max-width: 100%; max-height: 88mm; margin: 0 auto; border: 1px solid var(--line); border-radius: 6px; }
+  img.small { max-height: 75mm; }
+  .note { color: var(--muted); font-size: 10.5pt; margin-top: 3mm; }
+  .ready { background: var(--soft); border-radius: 8px; padding: 4mm 5mm; margin: 0 0 8mm; }
+  .ready b { display: block; margin-bottom: 1.5mm; }
+  .ready ul { margin: 0; padding-left: 5mm; }
+  .ready li { margin: 0.8mm 0; }
+  .done { text-align: center; font-size: 13pt; background: #ecfdf3; border-radius: 8px; padding: 5mm; }
+  b { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Setting up your profile</h1>
+<p class="lede">It takes about 5 minutes. Follow the <b style="color:var(--mark)">red numbers</b> in each picture.</p>
+
+<div class="ready">
+  <b>Have these ready:</b>
+  <ul>
+    <li>Your invite email</li>
+    <li>A photo of yourself (optional)</li>
+    <li>Your phone</li>
+  </ul>
+</div>
+
+<section>
+  <h2><span class="n">1</span>Sign in</h2>
+  <p><b>First time?</b> Click the link in your invite email, press <b>Continue</b>, and choose a password.</p>
+  <p><b>After that</b>, sign in here:</p>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Your work email</span></li>
+    <li><span class="m">2</span><span>Your password</span></li>
+    <li><span class="m">3</span><span>Press <b>Sign in</b></span></li>
+  </ol>
+  <img class="small" src="profile-setup-guide/01-sign-in.png" alt="The sign-in page" />
+  <p class="note">Link not working? Ask your admin for a new one.</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Start</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Press <b>Set up my profile</b></span></li>
+    <li><span class="m">2</span><span>Not now? Press <b>Later</b></span></li>
+  </ol>
+  <img class="small" src="profile-setup-guide/02-welcome-dialog.png" alt="The 'Let's set up your profile' window" />
+</section>
+
+<section>
+  <h2><span class="n">3</span>Add your photo</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Press <b>Upload photo</b> and pick a picture</span></li>
+    <li><span class="m">2</span><span>Check your name is right</span></li>
+    <li><span class="m">3</span><span>Changed your name? Press <b>Save changes</b></span></li>
+  </ol>
+  <img src="profile-setup-guide/03-photo-name.png" alt="Your profile card" />
+</section>
+
+<section>
+  <h2><span class="n">4</span>Fit your photo in the circle</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Slide to zoom. Drag the photo to move it.</span></li>
+    <li><span class="m">2</span><span>Press <b>Save photo</b></span></li>
+  </ol>
+  <img class="small" src="profile-setup-guide/04-crop-photo.png" alt="The Adjust your photo window" />
+</section>
+
+<section>
+  <h2><span class="n">5</span>What do you do?</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Tap everything that fits your work</span></li>
+  </ol>
+  <img src="profile-setup-guide/05-what-you-do.png" alt="What do you do?" />
+</section>
+
+<section>
+  <h2><span class="n">6</span>Add your skills</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Type a tool you use, like <i>WordPress</i></span></li>
+    <li><span class="m">2</span><span>Press <b>Add</b></span></li>
+  </ol>
+  <img src="profile-setup-guide/06-add-skill.png" alt="Adding a skill" />
+  <p class="note">Add as many as you like.</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>Rate each skill</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Click the stars: 1 = beginner, 5 = expert</span></li>
+  </ol>
+  <img src="profile-setup-guide/07-rate-skill.png" alt="Rating a skill with stars" />
+</section>
+
+<section>
+  <h2><span class="n">8</span>Your weekly hours</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>How many hours a week can you work? (Usually 40)</span></li>
+  </ol>
+  <img src="profile-setup-guide/08-hours.png" alt="Your working week" />
+</section>
+
+<section>
+  <h2><span class="n">9</span>Emails</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Leave this ticked to get emails about your work</span></li>
+  </ol>
+  <img src="profile-setup-guide/09-emails.png" alt="Email notifications" />
+</section>
+
+<section>
+  <h2><span class="n">10</span>Protect your account</h2>
+  <p>First, install <b>Microsoft Authenticator</b> or <b>Google Authenticator</b> on your phone (free).</p>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Press <b>Set up authenticator app</b></span></li>
+  </ol>
+  <img class="small" src="profile-setup-guide/10-two-factor.png" alt="Two-factor sign-in" />
+</section>
+
+<section>
+  <h2><span class="n">11</span>Scan the code with your phone</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>In the app on your phone, tap <b>+</b> and scan this code</span></li>
+    <li><span class="m">2</span><span>Type the 6 numbers your phone shows</span></li>
+    <li><span class="m">3</span><span>Press <b>Turn on two-factor</b></span></li>
+  </ol>
+  <img src="profile-setup-guide/11-two-factor-qr.png" alt="Scanning the code" />
+  <p class="note">Your code will be clear, not blurry. From now on, you'll type the 6 numbers from your phone each time you sign in.</p>
+</section>
+
+<section>
+  <h2><span class="n">12</span>Finish</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Press <b>Finish setup</b></span></li>
+    <li><span class="m">2</span><span>Not done? Press <b>I'll finish later</b></span></li>
+  </ol>
+  <img src="profile-setup-guide/12-finish.png" alt="The Finish setup button" />
+</section>
+
+<section>
+  <h2><span class="n">13</span>Take the quick tour</h2>
+  <ol class="marks">
+    <li><span class="m">1</span><span>Press <b>Start the tour</b> to see around the app</span></li>
+  </ol>
+  <img class="small" src="profile-setup-guide/13-welcome-tour.png" alt="The welcome window" />
+</section>
+
+<p class="done">🎉 <b>You're all set!</b><br />
+<span style="font-size:11pt;color:var(--muted)">To change anything later, go to <b>Settings</b>.</span></p>
+</body>
+</html>

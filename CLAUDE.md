@@ -2438,6 +2438,12 @@ place each thing is saved. Viewers skip skills + hours.
    skills / hours items are the reminder in between.
  - `e2e/profile-setup.spec.ts` (writes mocked) + the live newcomer walk in
    `e2e/tours.spec.ts` (setup → Finish → welcome tour → checklist).
+ - **Newcomer guide:** `docs/Profile-Setup-Guide.html` / `.pdf` (2026-12-15),
+   screenshots with numbered arrows in `docs/profile-setup-guide/`. They are
+   real captures: when the setup page or the sign-in/welcome dialogs change,
+   retake them with `node scripts/capture-profile-setup-guide.mjs` (dev server
+   on :3000; a throwaway member, deleted after, its notifications never sent),
+   then `node scripts/render-qa-pdf.mjs docs/Profile-Setup-Guide.html`.
 
 ## Report a problem + tester guide (2026-12-08)
 
