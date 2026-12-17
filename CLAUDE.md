@@ -55,7 +55,7 @@ When unsure, check `node_modules/next/dist/docs/` in this project before impleme
 
 | Layer        | Technology                                              |
 | ------------ | ------------------------------------------------------- |
-| Framework    | Next.js 16.2.1 (App Router)                             |
+| Framework    | Next.js 16.5.3 (App Router) — 16.5.3 is the first release clear of the 2026 advisories; `npm audit` must stay at 0 |
 | UI           | React 19.2.4                                            |
 | Language     | TypeScript                                              |
 | Styling      | Tailwind CSS 4 (+ `tw-animate-css`)                     |

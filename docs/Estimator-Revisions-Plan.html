@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Strategic Estimator — Revisions plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  /* Source for docs/Estimator-Revisions-Plan.pdf.
+     Print with `node scripts/render-qa-pdf.mjs docs/Estimator-Revisions-Plan.html`. */
+  @page { size: A4; margin: 15mm 17mm 16mm; }
+  :root { --ink: #17181c; --muted: #5f6470; --line: #e3e5ea; --soft: #f6f7f9; --accent: #4f39f6;
+          --dan: #0e7490; --dan-bg: #ecfeff; --abby: #b45309; --abby-bg: #fffbeb; --ok: #15803d; --ok-bg: #f0fdf4; --warn-bg: #fef2f2; --warn: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); font: 10.5pt/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: "Inter Tight", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.01em; }
+  h1 { font-size: 25pt; line-height: 1.1; margin: 0 0 2mm; }
+  .lede { font-size: 12pt; color: var(--muted); margin: 0 0 4mm; }
+  h2 { font-size: 15pt; margin: 0 0 3mm; display: flex; align-items: center; gap: 3mm; }
+  h2 .n { font-size: 10pt; color: #fff; background: var(--accent); border-radius: 50%; width: 7mm; height: 7mm; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  h3 { font-size: 11pt; margin: 0 0 1.5mm; }
+  p { margin: 0 0 2.5mm; }
+  ul { margin: 0 0 2mm; padding-left: 5mm; }
+  li { margin: 0.8mm 0; }
+  b { font-weight: 600; }
+  section { margin: 0 0 8mm; }
+  .page { break-before: page; }
+  .keep { break-inside: avoid; }
+  .muted { color: var(--muted); }
+  .small { font-size: 9.5pt; }
+
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.8pt; }
+  th { text-align: left; font-weight: 600; background: var(--soft); }
+  th, td { padding: 1.5mm 2.5mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin: 0 0 3mm; }
+  .box { border-radius: 8px; padding: 3.5mm 4.5mm; break-inside: avoid; }
+  .box h3 { font-size: 10pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.5mm; }
+  .today { background: var(--soft); }
+  .change { background: var(--ok-bg); }
+  .change h3 { color: var(--ok); }
+  .careful { background: var(--warn-bg); }
+  .careful h3 { color: var(--warn); }
+  .abby { background: var(--abby-bg); border-left: 4px solid var(--abby); }
+  .abby h3 { color: var(--abby); }
+  .dan { background: var(--dan-bg); border-left: 4px solid var(--dan); }
+  .dan h3 { color: var(--dan); }
+
+  .tag { display: inline-block; font-size: 8.5pt; font-weight: 600; border-radius: 99px; padding: 0.3mm 2.5mm; white-space: nowrap; }
+  .t-s { background: var(--ok-bg); color: var(--ok); }
+  .t-m { background: #eff6ff; color: #1d4ed8; }
+  .t-l { background: var(--warn-bg); color: var(--warn); }
+  .who-d { background: var(--dan-bg); color: var(--dan); }
+  .who-a { background: var(--abby-bg); color: var(--abby); }
+
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; display: flex; gap: 3mm; align-items: baseline; margin: 2mm 0; }
+  .steps li::before { content: counter(s); flex: none; width: 6mm; height: 6mm; border-radius: 50%; background: var(--accent); color: #fff; font: 700 9pt/6mm "Segoe UI", Arial, sans-serif; text-align: center; }
+
+  .opts td:first-child { font-weight: 600; width: 34%; }
+</style>
+</head>
+<body>
+
+<h1>Estimator revisions plan</h1>
+<p class="lede">Five changes from the meeting, what each one means for the app, and who does what. For <b>Daniel</b> and <b>Abby</b> · 17 December 2026 · Planning only, nothing built yet.</p>
+
+<section class="keep">
+  <h2>At a glance</h2>
+  <table>
+    <tr><th style="width:4%">#</th><th style="width:27%">Change</th><th>In one line</th><th style="width:10%">Size</th><th style="width:22%">Waiting on</th></tr>
+    <tr><td>1</td><td><b>Deadline guardrail</b></td><td>Stop an estimate going to Zoho when the team can't finish it by the client's deadline.</td><td><span class="tag t-m">Medium</span></td><td><span class="tag who-a">Abby</span> rules</td></tr>
+    <tr><td>2</td><td><b>Clearer "redesign" question</b></td><td>Ask where the project starts from: a new site, a replacement, or changes to a live site.</td><td><span class="tag t-s">Small</span></td><td><span class="tag who-a">Abby</span> wording</td></tr>
+    <tr><td>3</td><td><b>Required info before generating</b></td><td>Can't generate line items until every question that changes hours is answered.</td><td><span class="tag t-m">Medium</span></td><td><span class="tag who-a">Abby</span> rules</td></tr>
+    <tr><td>4</td><td><b>Charge the rate of the person doing the work</b></td><td>An L2 dev on an L1 task is charged at the L2 rate.</td><td><span class="tag t-l">Large</span></td><td><span class="tag who-a">Abby</span> pricing policy</td></tr>
+    <tr><td>5</td><td><b>Esther learns from Zoho Projects</b></td><td>Use real past task times to set hours and pick who does the work.</td><td><span class="tag t-l">Large</span></td><td><span class="tag who-a">Abby</span> timesheet export</td></tr>
+  </table>
+  <p class="small muted">1 and 3 work the same way, so they should be built together.</p>
+</section>
+
+<!-- 2 -->
+<section class="keep">
+  <h2><span class="n">2</span>Clearer "Is this a redesign?" question</h2>
+  <div class="grid2">
+    <div class="box today">
+      <h3>What it means today</h3>
+      <p>"Yes" means <b>the client already has a website we're replacing</b>. It adds a 3–5 hour audit of the old site, asks for its web address, and adds "old links are redirected" to the assumptions. Nothing else changes.</p>
+      <p style="margin:0">It's confusing because "redesign" could mean a new look, a rebuild on a new platform, or small changes to a live site, and it never asks about the domain or moving content.</p>
+    </div>
+    <div class="box change">
+      <h3>The change: "What's the starting point?"</h3>
+      <table class="opts" style="margin:0">
+        <tr><td>Brand-new site</td><td>Adds domain, hosting and SSL setup</td></tr>
+        <tr><td>Replacing an existing site</td><td>Audit + redirects, then asks: keep the domain? Move the old content over?</td></tr>
+        <tr><td>Changing a live site</td><td>No setup or launch work. Smaller tasks only</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="small muted">Existing estimates keep their hours: "yes" becomes "Replacing", "no" becomes "Brand-new".</p>
+  <div class="box abby"><h3>Abby to decide</h3><p style="margin:0">The wording, and how many hours domain setup and content migration should add.</p></div>
+</section>
+
+<!-- 1 + 3 -->
+<section class="page">
+  <h2><span class="n">1</span>Deadline guardrail <span class="muted" style="font-weight:600">+</span> <span class="n">3</span>Required info first</h2>
+  <p>One set of checks that must pass before an estimate is <b>generated</b> or <b>sent</b>, much like a card payment form that won't let you pay until every field is filled in correctly.</p>
+
+  <div class="grid2">
+    <div class="box today">
+      <h3>The app today</h3>
+      <ul>
+        <li>Required questions are highlighted in amber, but you can still generate line items with them blank.</li>
+        <li>The Adjust tab already says when the launch is <b>past the client's deadline</b>. It uses everyone's booked work, leave and hours.</li>
+        <li>A task nobody is qualified for is left <b>unassigned</b>.</li>
+        <li>Estimates already save as drafts by themselves.</li>
+        <li>None of these warnings stop anything.</li>
+      </ul>
+    </div>
+    <div class="box change">
+      <h3>The change</h3>
+      <ul>
+        <li><b>Generate line items</b> is blocked until every question that changes hours is answered. Missing ones turn red.</li>
+        <li><b>Send to Zoho</b> and <b>Approve</b> are blocked when:
+          <ul>
+            <li>the launch is past the client's deadline,</li>
+            <li>a task has nobody qualified, or</li>
+            <li>a required question is blank.</li>
+          </ul>
+        </li>
+        <li>Each question gets a <b>"Not sure"</b> answer that becomes a written assumption, so nobody is stuck waiting on the client.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box today keep" style="margin-bottom:3mm">
+    <h3>How someone gets past the block</h3>
+    <table class="opts" style="margin:0">
+      <tr><td>Agree a later deadline</td><td>with the client, then change the deadline on the Adjust tab</td></tr>
+      <tr><td>Cut scope</td><td>remove line items until the work fits</td></tr>
+      <tr><td>Switch to Fastest</td><td>spread the work across more people</td></tr>
+      <tr><td>Give someone the missing level</td><td>an admin sets their work key on the Team page</td></tr>
+      <tr><td>Admin skip</td><td>with a written reason, saved on the estimate</td></tr>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="box careful">
+      <h3>Watch out</h3>
+      <ul>
+        <li>If coordinators can mark questions optional on each estimate, they can switch the check off. Better: a fixed rule (required = changes hours or dates), or an admin-only list in Settings.</li>
+        <li>The check uses <b>today's</b> team. A deal won weeks later may plan differently. Start project already warns when the launch has moved.</li>
+      </ul>
+    </div>
+    <div class="box abby">
+      <h3>Abby to decide</h3>
+      <ul>
+        <li>Which questions count as "changes hours".</li>
+        <li>Block or only warn, for each check.</li>
+        <li>Who may skip the check (admins, with a reason?).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="page">
+  <h2><span class="n">4</span>Charge the rate of the person doing the work</h2>
+  <div class="grid2">
+    <div class="box today">
+      <h3>The app today</h3>
+      <p>Each line is priced at <b>its task's level</b>: an L1 task costs the L1 rate, whoever does it. Who does the work changes <b>dates only, never the price</b> (decided 21 October).</p>
+    </div>
+    <div class="box change">
+      <h3>The change</h3>
+      <p>When Best-fit or Fastest gives a task to someone, the line is charged at <b>that person's rate</b>. An L2 dev on an L1 task → L2 rate.</p>
+      <p style="margin:0">Unassigned tasks, and teams without levels set, still use the task's rate.</p>
+    </div>
+  </div>
+
+  <div class="box careful keep" style="margin-bottom:3mm">
+    <h3>What this changes</h3>
+    <ul>
+      <li><b>Best-fit vs Fastest becomes a price choice.</b> Fastest usually picks senior people, so it usually costs more.</li>
+      <li><b>Prices can move on their own</b> when someone's workload, leave or level changes, because the plan updates. So the price must <b>lock when the estimate is sent to Zoho</b>; otherwise the PDF the client saw and the Zoho amount could disagree.</li>
+      <li><b>Start project re-plans with the team on that day.</b> If different people end up doing the work, the price the client agreed must not change. Only our internal cost changes.</li>
+      <li>It touches every place that shows a price: header, list, stage board, PDF, Excel, Zoho.</li>
+    </ul>
+  </div>
+
+  <div class="box abby">
+    <h3>Abby to decide</h3>
+    <ul>
+      <li>Confirm: charge the person's rate, not the task's.</li>
+      <li>When the price locks: when <b>sent to Zoho</b> (recommended) or when approved.</li>
+      <li><b>An L2 is usually faster on an L1 task.</b> At the L2 rate with L1 hours, the client pays more for the same work. Should their hours be reduced?</li>
+      <li>Should there be a third option, <b>"Cheapest"</b>, next to Best-fit and Fastest?</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="page">
+  <h2><span class="n">5</span>Esther learns who is fast at what (Zoho Projects)</h2>
+  <div class="grid2">
+    <div class="box today">
+      <h3>The app today</h3>
+      <ul>
+        <li>The planner already weighs <b>availability and current workload</b>: booked work, approved leave, weekly hours, holidays. Stars only decide between people who are otherwise equal.</li>
+        <li>What's missing is <b>past performance</b>: how long each person really took.</li>
+        <li>Esther can learn from finished tasks with logged time, but there are none yet because the team logs time in Zoho Projects.</li>
+      </ul>
+    </div>
+    <div class="box change">
+      <h3>The change</h3>
+      <ul>
+        <li>Bring in Zoho Projects task times: <b>who</b> did <b>what kind of task</b>, <b>estimated</b> vs <b>actual</b> hours.</li>
+        <li><b>Esther</b> uses it to set hours closer to what the work really took.</li>
+        <li><b>The planner</b> (rules, not AI) uses it to pick people: who is faster at this kind of work, and who has done it before. Stars stay for new people and new skills.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Do it in three steps</h3>
+  <table>
+    <tr><th style="width:24%">Step</th><th>What happens</th><th style="width:22%">Effort</th></tr>
+    <tr><td><b>A. Upload an export</b></td><td>An admin uploads a timesheet export from Zoho Projects in Settings (like Esther's past estimates). People are matched by email; client names are removed.</td><td><span class="tag t-m">Medium</span> no Zoho setup</td></tr>
+    <tr><td><b>B. Use it</b></td><td>Esther's hours and the planner's choices start using the history, only where there are enough examples (e.g. 5+) and within limits.</td><td><span class="tag t-m">Medium</span></td></tr>
+    <tr><td><b>C. Live connection</b> <span class="muted">(later, optional)</span></td><td>Sync Zoho Projects automatically every night. Needs a Zoho admin to grant new access. Only worth it if A and B prove useful.</td><td><span class="tag t-l">Large</span></td></tr>
+  </table>
+
+  <div class="grid2">
+    <div class="box careful">
+      <h3>Watch out</h3>
+      <ul>
+        <li>Only as good as the timesheets: if time wasn't logged honestly, the numbers mislead.</li>
+        <li>Fast isn't always good: hard tasks and rework make people look slow.</li>
+        <li>A few examples are just noise.</li>
+        <li>This is performance data about named staff: admins and managers only, and the team should be told.</li>
+      </ul>
+    </div>
+    <div class="box abby">
+      <h3>Abby to provide / decide</h3>
+      <ul>
+        <li>A Zoho Projects export with: task, owner's email, estimated hours, logged hours, status, dates, project.</li>
+        <li>Whether that data can be trusted.</li>
+        <li>Where time is logged from now on: Zoho Projects or this app (not both).</li>
+        <li>Tell the team their task times will guide who gets work.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- Who does what -->
+<section class="page">
+  <h2>Who does what</h2>
+  <div class="grid2">
+    <div class="box abby">
+      <h3>Abby: decisions and things outside the app</h3>
+      <ol class="steps">
+        <li><span><b>Pricing policy (4):</b> person's rate or task rate, when the price locks, whether an L2's hours shrink, and whether to add "Cheapest".</span></li>
+        <li><span><b>Set everyone's level (work keys)</b> on the Team page. Changes 4 and 5 rely on them.</span></li>
+        <li><span><b>Guardrail rules (1 + 3):</b> which questions are required, block or warn, who may skip.</span></li>
+        <li><span><b>Approve the new "starting point" question (2)</b> and its hours.</span></li>
+        <li><span><b>Zoho Projects export (5)</b> and a check that the data is trustworthy. Later: decide on a live connection (needs a Zoho admin).</span></li>
+        <li><span><b>Where time is logged</b> from now on.</span></li>
+        <li><span><b>Tell the team</b> (and HR if needed) how their task times will be used.</span></li>
+        <li><span><b>What we do when a deadline can't be met:</b> push back, bring in a contractor, or cut scope. The app flags it; people decide.</span></li>
+      </ol>
+    </div>
+    <div class="box dan">
+      <h3>Daniel: building it in the app</h3>
+      <ol class="steps">
+        <li><span><b>Guardrail + required info (1 + 3):</b> block Generate, Send to Zoho and Approve; "Not sure" answers; admin skip with a reason.</span></li>
+        <li><span><b>"Starting point" question (2)</b>, keeping old estimates' hours unchanged.</span></li>
+        <li><span><b>Person-rate pricing (4)</b> once Abby has decided: save each line's person and rate, lock at send, update the rates card and help text.</span></li>
+        <li><span><b>Timesheet upload (5A)</b> in Settings, matching people and task types.</span></li>
+        <li><span><b>Use the history (5B)</b> in Esther's hours and the planner's choices.</span></li>
+        <li><span><b>Update the guides</b> (tester guide, help popovers, tours) with each change.</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="keep" style="margin-top:6mm">
+  <h2>Suggested order</h2>
+  <table>
+    <tr><th style="width:8%">Order</th><th>Change</th><th style="width:34%">Can start</th></tr>
+    <tr><td>1st</td><td><b>Guardrail + required info</b> (1 + 3)</td><td>Once Abby confirms the rules</td></tr>
+    <tr><td>2nd</td><td><b>"Starting point" question</b> (2)</td><td>Once Abby approves the wording</td></tr>
+    <tr><td>3rd</td><td><b>Person-rate pricing</b> (4)</td><td>After Abby's pricing decisions, and levels set</td></tr>
+    <tr><td>4th</td><td><b>Esther learns from Zoho Projects</b> (5A, then 5B)</td><td>When the timesheet export arrives</td></tr>
+  </table>
+  <p class="small muted">Step 5C, the live Zoho Projects connection, waits until 5A and 5B have proven useful.</p>
+</section>
+
+</body>
+</html>
