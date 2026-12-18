@@ -63,41 +63,39 @@
 <body>
 
 <h1>Estimator revisions plan</h1>
-<p class="lede">Five changes from the meeting, what each one means for the app, and who does what. For <b>Daniel</b> and <b>Abby</b> · 17 December 2026 · Planning only, nothing built yet.</p>
+<p class="lede">Six changes from the meetings, what each one means for the app, and who does what. For <b>Daniel</b> and <b>Abby</b> · updated 18 December 2026 · <b>2</b> and <b>deal-breakers (6)</b> are built; the rest is planned.</p>
 
 <section class="keep">
   <h2>At a glance</h2>
   <table>
-    <tr><th style="width:4%">#</th><th style="width:27%">Change</th><th>In one line</th><th style="width:10%">Size</th><th style="width:22%">Waiting on</th></tr>
-    <tr><td>1</td><td><b>Deadline guardrail</b></td><td>Stop an estimate going to Zoho when the team can't finish it by the client's deadline.</td><td><span class="tag t-m">Medium</span></td><td><span class="tag who-a">Abby</span> rules</td></tr>
-    <tr><td>2</td><td><b>Clearer "redesign" question</b></td><td>Ask where the project starts from: a new site, a replacement, or changes to a live site.</td><td><span class="tag t-s">Small</span></td><td><span class="tag who-a">Abby</span> wording</td></tr>
-    <tr><td>3</td><td><b>Required info before generating</b></td><td>Can't generate line items until every question that changes hours is answered.</td><td><span class="tag t-m">Medium</span></td><td><span class="tag who-a">Abby</span> rules</td></tr>
+    <tr><th style="width:4%">#</th><th style="width:24%">Change</th><th>In one line</th><th style="width:10%">Size</th><th style="width:19%">Status</th></tr>
+    <tr><td>1</td><td><b>Deadline guardrail</b></td><td>Stop an estimate going to Zoho when the team can't meet the client's deadline.</td><td><span class="tag t-m">Medium</span></td><td>Deadline part built (6)</td></tr>
+    <tr><td>2</td><td><b>Clearer "redesign" question</b></td><td>Ask where it starts: a new site, a replacement, or changes to a live site.</td><td><span class="tag t-s">Small</span></td><td><b>Built</b> 18 Dec</td></tr>
+    <tr><td>3</td><td><b>Required info before generating</b></td><td>Generate line items asks for what's missing: answer it, assume a value, or skip it (logged).</td><td><span class="tag t-m">Medium</span></td><td>Decided · next to build</td></tr>
     <tr><td>4</td><td><b>Charge the rate of the person doing the work</b></td><td>An L2 dev on an L1 task is charged at the L2 rate.</td><td><span class="tag t-l">Large</span></td><td><span class="tag who-a">Abby</span> pricing policy</td></tr>
     <tr><td>5</td><td><b>Esther learns from Zoho Projects</b></td><td>Use real past task times to set hours and pick who does the work.</td><td><span class="tag t-l">Large</span></td><td><span class="tag who-a">Abby</span> timesheet export</td></tr>
+    <tr><td>6</td><td><b>Deal-breakers</b></td><td>Tick what the client won't move on. Esther drafts around them; Send to Zoho waits until they're met.</td><td><span class="tag t-m">Medium</span></td><td><b>Built</b> 18 Dec</td></tr>
   </table>
-  <p class="small muted">1 and 3 work the same way, so they should be built together.</p>
 </section>
 
 <!-- 2 -->
 <section class="keep">
-  <h2><span class="n">2</span>Clearer "Is this a redesign?" question</h2>
+  <h2><span class="n">2</span>Clearer "Is this a redesign?" question <span class="tag t-s" style="vertical-align:middle">Built</span></h2>
   <div class="grid2">
     <div class="box today">
-      <h3>What it means today</h3>
-      <p>"Yes" means <b>the client already has a website we're replacing</b>. It adds a 3–5 hour audit of the old site, asks for its web address, and adds "old links are redirected" to the assumptions. Nothing else changes.</p>
-      <p style="margin:0">It's confusing because "redesign" could mean a new look, a rebuild on a new platform, or small changes to a live site, and it never asks about the domain or moving content.</p>
+      <h3>What it was</h3>
+      <p style="margin:0">A yes/no. "Yes" meant <b>we're replacing their current site</b> (a 3–5 h audit and its address), but "redesign" could also be read as a new look or small changes to a live site.</p>
     </div>
     <div class="box change">
-      <h3>The change: "What's the starting point?"</h3>
+      <h3>Built: "What's the starting point?"</h3>
       <table class="opts" style="margin:0">
-        <tr><td>Brand-new site</td><td>Adds domain, hosting and SSL setup</td></tr>
-        <tr><td>Replacing an existing site</td><td>Audit + redirects, then asks: keep the domain? Move the old content over?</td></tr>
-        <tr><td>Changing a live site</td><td>No setup or launch work. Smaller tasks only</td></tr>
+        <tr><td>Brand-new website</td><td>Same hours as the old "No"</td></tr>
+        <tr><td>Replacing their current website</td><td>Same as the old "Yes": asks for the address, adds the 3–5 h site audit</td></tr>
+        <tr><td>Small changes to a live site</td><td>Asks for the address; drops the new-site setup, platform setup and DNS / SSL work</td></tr>
       </table>
     </div>
   </div>
-  <p class="small muted">Existing estimates keep their hours: "yes" becomes "Replacing", "no" becomes "Brand-new".</p>
-  <div class="box abby"><h3>Abby to decide</h3><p style="margin:0">The wording, and how many hours domain setup and content migration should add.</p></div>
+  <div class="box abby"><h3>Abby to decide</h3><p style="margin:0">Domain / hosting hours for Brand-new, and whether Replacing should ask "keep the domain?" and "move the old content over?". Old estimates keep their hours ("yes" became Replacing, "no" Brand-new).</p></div>
 </section>
 
 <!-- 1 + 3 -->
@@ -117,17 +115,15 @@
       </ul>
     </div>
     <div class="box change">
-      <h3>The change</h3>
+      <h3>The change (decided 18 Dec)</h3>
       <ul>
-        <li><b>Generate line items</b> is blocked until every question that changes hours is answered. Missing ones turn red.</li>
-        <li><b>Send to Zoho</b> and <b>Approve</b> are blocked when:
-          <ul>
-            <li>the launch is past the client's deadline,</li>
-            <li>a task has nobody qualified, or</li>
-            <li>a required question is blank.</li>
-          </ul>
-        </li>
-        <li>Each question gets a <b>"Not sure"</b> answer that becomes a written assumption, so nobody is stuck waiting on the client.</li>
+        <li><b>Generate line items is never blocked.</b> It lists the missing answers that change the hours or timeline. For each one: answer it, pick <b>"Not sure, assume …"</b>, or <b>skip</b> it.</li>
+        <li><b>Skipping asks "Are you sure this won't affect the timeline or price?"</b> Anyone may skip; who and when is saved on the estimate.</li>
+        <li><b>"Not sure, assume 10 pages"</b> uses that value, never a blank (a blank counts as zero and makes the estimate too cheap). It looks amber like a blank and prints under "Still to confirm with the client".</li>
+        <li><b>Review tab:</b> Before you send lists every assumed or skipped answer and asks "Are you sure?" again.</li>
+        <li><b>Esther marks each of her questions</b>: changes the hours, the timeline, both, or neither. The first three can't be skipped (answer it or assume a value); "neither" can.</li>
+        <li><b>Save draft ("Return to work later")</b>: reassurance while you check with the client or a developer. Your work already saves as you go; the button says so and closes. Esther's saves her reading and answers so far; it shows in the list as "Waiting for your answers", and she asks for the file again before drafting (client files are never stored).</li>
+        <li><b>Send to Zoho</b> waits when a deal-breaker isn't met (built, see 6). Next: an unstaffed task and unanswered required questions.</li>
       </ul>
     </div>
   </div>
@@ -139,7 +135,7 @@
       <tr><td>Cut scope</td><td>remove line items until the work fits</td></tr>
       <tr><td>Switch to Fastest</td><td>spread the work across more people</td></tr>
       <tr><td>Give someone the missing level</td><td>an admin sets their work key on the Team page</td></tr>
-      <tr><td>Admin skip</td><td>with a written reason, saved on the estimate</td></tr>
+      <tr><td>Untick the deal-breaker</td><td>once the client agrees it can move (Setup tab)</td></tr>
     </table>
   </div>
 
@@ -147,16 +143,43 @@
     <div class="box careful">
       <h3>Watch out</h3>
       <ul>
-        <li>If coordinators can mark questions optional on each estimate, they can switch the check off. Better: a fixed rule (required = changes hours or dates), or an admin-only list in Settings.</li>
+        <li>Which questions are required stays a fixed rule (required = changes hours or dates), not a per-estimate choice, so nobody can switch the check off.</li>
         <li>The check uses <b>today's</b> team. A deal won weeks later may plan differently. Start project already warns when the launch has moved.</li>
       </ul>
     </div>
     <div class="box abby">
-      <h3>Abby to decide</h3>
+      <h3>Decided / still open</h3>
       <ul>
-        <li>Which questions count as "changes hours".</li>
-        <li>Block or only warn, for each check.</li>
-        <li>Who may skip the check (admins, with a reason?).</li>
+        <li><b>Decided:</b> anyone may skip a required answer; it's logged.</li>
+        <li><b>Decided:</b> Budget cap is a deal-breaker.</li>
+        <li><b>Open (Abby):</b> should an unstaffed task block Send to Zoho, or only warn?</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="keep" style="margin-top:5mm">
+  <h2><span class="n">6</span>Deal-breakers <span class="tag t-s" style="vertical-align:middle">Built</span></h2>
+  <p>Before an estimate is built, tick what the client won't move on. It's per estimate: on the Setup tab, and on Esther's first screen.</p>
+  <div class="grid2">
+    <div class="box change">
+      <h3>The list</h3>
+      <table class="opts" style="margin:0">
+        <tr><td>Deadline</td><td>The planned launch must be on or before the client's deadline</td></tr>
+        <tr><td>Budget cap</td><td>The price, risk buffer included, can't go over the amount</td></tr>
+        <tr><td>Must-have features</td><td>Written down: what can't move to a phase 2</td></tr>
+        <tr><td>Compliance</td><td>Needs the regulated industry set, so the review is priced</td></tr>
+        <tr><td>Other</td><td>Anything else, in your words</td></tr>
+      </table>
+    </div>
+    <div class="box today">
+      <h3>What it does</h3>
+      <ul>
+        <li><b>Esther</b> is told before she drafts. She fits the scope to them, and names what could move to a phase 2 if it won't fit. With a budget she also gets the hourly rates.</li>
+        <li><b>Setup</b> shows each one as met (green) or not met (red).</li>
+        <li><b>Before you send</b> lists any that aren't met, first and in red.</li>
+        <li><b>Send to Zoho waits</b> until each is met, or unticked.</li>
       </ul>
     </div>
   </div>
@@ -259,8 +282,8 @@
       <ol class="steps">
         <li><span><b>Pricing policy (4):</b> person's rate or task rate, when the price locks, whether an L2's hours shrink, and whether to add "Cheapest".</span></li>
         <li><span><b>Set everyone's level (work keys)</b> on the Team page. Changes 4 and 5 rely on them.</span></li>
-        <li><span><b>Guardrail rules (1 + 3):</b> which questions are required, block or warn, who may skip.</span></li>
-        <li><span><b>Approve the new "starting point" question (2)</b> and its hours.</span></li>
+        <li><span><b>Guardrail (1):</b> should an unstaffed task block Send to Zoho, or only warn?</span></li>
+        <li><span><b>Starting point (2):</b> try it, and decide domain / hosting hours for Brand-new.</span></li>
         <li><span><b>Zoho Projects export (5)</b> and a check that the data is trustworthy. Later: decide on a live connection (needs a Zoho admin).</span></li>
         <li><span><b>Where time is logged</b> from now on.</span></li>
         <li><span><b>Tell the team</b> (and HR if needed) how their task times will be used.</span></li>
@@ -270,8 +293,9 @@
     <div class="box dan">
       <h3>Daniel: building it in the app</h3>
       <ol class="steps">
-        <li><span><b>Guardrail + required info (1 + 3):</b> block Generate, Send to Zoho and Approve; "Not sure" answers; admin skip with a reason.</span></li>
-        <li><span><b>"Starting point" question (2)</b>, keeping old estimates' hours unchanged.</span></li>
+        <li><span><b>Done:</b> "Starting point" question (2) and deal-breakers (6).</span></li>
+        <li><span><b>Required info (3):</b> missing-answers prompt on Generate, "Not sure, assume …", logged skips, the Review tab check, Esther's question labels, Save draft.</span></li>
+        <li><span><b>Rest of the guardrail (1):</b> unstaffed tasks, once Abby decides.</span></li>
         <li><span><b>Person-rate pricing (4)</b> once Abby has decided: save each line's person and rate, lock at send, update the rates card and help text.</span></li>
         <li><span><b>Timesheet upload (5A)</b> in Settings, matching people and task types.</span></li>
         <li><span><b>Use the history (5B)</b> in Esther's hours and the planner's choices.</span></li>
@@ -285,10 +309,10 @@
   <h2>Suggested order</h2>
   <table>
     <tr><th style="width:8%">Order</th><th>Change</th><th style="width:34%">Can start</th></tr>
-    <tr><td>1st</td><td><b>Guardrail + required info</b> (1 + 3)</td><td>Once Abby confirms the rules</td></tr>
-    <tr><td>2nd</td><td><b>"Starting point" question</b> (2)</td><td>Once Abby approves the wording</td></tr>
-    <tr><td>3rd</td><td><b>Person-rate pricing</b> (4)</td><td>After Abby's pricing decisions, and levels set</td></tr>
-    <tr><td>4th</td><td><b>Esther learns from Zoho Projects</b> (5A, then 5B)</td><td>When the timesheet export arrives</td></tr>
+    <tr><td>Done</td><td><b>"Starting point" question</b> (2) and <b>deal-breakers</b> (6)</td><td>Built 18 Dec</td></tr>
+    <tr><td>1st</td><td><b>Required info</b> (3), then the rest of the <b>guardrail</b> (1)</td><td>Now: the rules are decided</td></tr>
+    <tr><td>2nd</td><td><b>Person-rate pricing</b> (4)</td><td>After Abby's pricing decisions, and levels set</td></tr>
+    <tr><td>3rd</td><td><b>Esther learns from Zoho Projects</b> (5A, then 5B)</td><td>When the timesheet export arrives</td></tr>
   </table>
   <p class="small muted">Step 5C, the live Zoho Projects connection, waits until 5A and 5B have proven useful.</p>
 </section>

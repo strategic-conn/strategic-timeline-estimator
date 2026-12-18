@@ -160,10 +160,13 @@ export function computeEstimate(raw: DiscoveryProject): Estimate {
     });
 
   // ── Development ─────────────────────────────────────────────────────────
-  const development: Draft[] = [
-    { name: "Development setup & architecture", min: 24, max: 32 },
-  ];
-  if (p.platform)
+  // Small changes to a live site: the site, its platform and its domain
+  // already exist, so none of the new-site setup applies.
+  const liveChange = p.starting_point === "change";
+  const development: Draft[] = liveChange
+    ? []
+    : [{ name: "Development setup & architecture", min: 24, max: 32 }];
+  if (p.platform && !liveChange)
     development.push({ name: `Platform setup`, min: 4, max: 8, note: p.platform });
   if (pages > 0)
     development.push({
@@ -306,7 +309,7 @@ export function computeEstimate(raw: DiscoveryProject): Estimate {
   // ── Launch & Handoff ────────────────────────────────────────────────────
   const launch: Draft[] = [
     { name: "Pre-launch checklist", min: 1, max: 2 },
-    { name: "DNS / SSL configuration", min: 2, max: 4 },
+    ...(liveChange ? [] : [{ name: "DNS / SSL configuration", min: 2, max: 4 }]),
     { name: "Smoke testing", min: 2, max: 3 },
     { name: "Handoff documentation", min: 2, max: 3 },
   ];
@@ -369,6 +372,8 @@ function buildAssumptions(p: DiscoveryProject): string[] {
       `Hosting: ${optionLabel(HOSTING_OPTIONS, p.hosting_environment, p.hosting_environment_other)}`,
     );
   if (p.is_redesign) a.push(`Redesign audit of ${p.current_url || "current site"} included`);
+  if (p.starting_point === "change")
+    a.push(`Changes to the live site ${p.current_url || "(address to confirm)"}; no new-site setup or domain work`);
   if (p.regulated_industry)
     a.push(
       `Regulated industry: ${optionLabel(REGULATED_TYPE_OPTIONS, p.regulated_type, p.regulated_type_other) || "compliance review included"}`,

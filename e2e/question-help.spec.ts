@@ -41,11 +41,11 @@ test("the (i) opens on hover with a mouse and on tap on a phone", async ({ page 
   try {
     await page.goto(`/proposals/${id}`);
     await waitForApp(page);
-    // The redesign question lives on Setup since 2026-11-12 (same field component).
+    // The starting-point question lives on Setup since 2026-11-12 (same field component).
     await page.getByRole("tab", { name: /^setup/i }).click();
-    const info_ = page.getByRole("button", { name: "About Is this a redesign / rebuild?" });
+    const info_ = page.getByRole("button", { name: "About What's the starting point?" });
     await expect(info_).toBeVisible();
-    const panel = page.getByText(/already has a website we're replacing/);
+    const panel = page.getByText(/takes over from the one they have now/);
 
     if (info.project.name === "mobile") {
       await info_.tap();

@@ -139,6 +139,8 @@ import {
 import { withQuoteAnswers } from "@/lib/discovery/context-inputs";
 import { isCustomLine, needsDevConfirm } from "@/lib/estimator/send-checks";
 import { BeforeYouSendCard } from "@/components/features/proposals/BeforeYouSendCard";
+import { DealBreakersCard } from "@/components/features/proposals/DealBreakers";
+import { dealBreakerStatus } from "@/lib/estimator/deal-breakers";
 import {
   csvFilename,
   EstimateReviewCard,
@@ -547,9 +549,14 @@ export function ProposalEditorClient({
   const activeResult = scopeResult ?? catalogResult;
   const {
     launch: plannedLaunch,
+    finish: plannedFinish,
     preview: schedulePreview,
     unbuffered: unbufferedPreview,
   } = useQuoteSchedule(quote);
+  // Deal-breakers (Setup): each ticked one, met or not. A broken one blocks
+  // Send to Zoho until it's met or unticked; an agreed price isn't re-judged.
+  const dealStatus = quote ? dealBreakerStatus(quote, plannedFinish) : [];
+  const dealBroken = quote && !quoteIsFrozen(quote) ? dealStatus.filter((s) => s.ok === false) : [];
   // The plan's phase dates, for the Gantt — only when a people plan exists
   // (Manual has none, and its phases are the timeline's own anyway).
   const plannedPhases = schedulePreview?.plan ? schedulePreview.sprints : null;
@@ -1376,8 +1383,14 @@ export function ProposalEditorClient({
               </CardContent>
             </Card>
 
-            {/* Goal, redesign, regulated industry — asked for EVERY estimate,
-                not only the ones that open the questionnaire. */}
+            <DealBreakersCard
+              quote={quote}
+              statuses={dealStatus}
+              help={<EstimatorHelp section="dealBreakers" />}
+            />
+
+            {/* Goal, starting point, regulated industry — asked for EVERY
+                estimate, not only the ones that open the questionnaire. */}
             <ProjectContextCard
               quote={quote}
               help={<EstimatorHelp section="projectContext" />}
@@ -1959,6 +1972,16 @@ export function ProposalEditorClient({
                       });
                       return;
                     }
+                    if (dealBroken.length) {
+                      toast.error(
+                        dealBroken.length === 1 ? "A deal-breaker isn't met" : `${dealBroken.length} deal-breakers aren't met`,
+                        {
+                          description: `${dealBroken.map((s) => `${s.label}: ${s.text}`).join(" ")} Meet it, or untick it on Setup.`,
+                          action: { label: "Go to Setup", onClick: () => setTab("setup") },
+                        },
+                      );
+                      return;
+                    }
                     guardReview(() => setSendOpen(true));
                   }}
                   {...tourAnchor("estimate.send-zoho")}
@@ -2013,8 +2036,10 @@ export function ProposalEditorClient({
             <EstimateReviewCard quote={quote} api={reviewApi} frozen={quoteIsFrozen(quote)} />
             <BeforeYouSendCard
               quote={quote}
+              dealBroken={dealBroken}
               onFix={(where) => {
-                if (where === "review") {
+                if (where === "setup") setTab("setup");
+                else if (where === "review") {
                   setReviewTab("preview");
                   setEditAssumptions((n) => n + 1);
                 }

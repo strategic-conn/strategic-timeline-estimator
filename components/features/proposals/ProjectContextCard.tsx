@@ -21,7 +21,7 @@ import type { DiscoveryProject } from "@/types/discovery.types";
 import type { ClientQuote, ProposalLineItem } from "@/types/proposal.types";
 
 /**
- * Setup → Project context: primary goal, redesign (+ current URL) and
+ * Setup → Project context: primary goal, starting point (+ current URL) and
  * regulated industry (+ type). Moved here from questionnaire section 1
  * (2026-11-12) so an estimate that goes straight to Line items still asks
  * them. Rendered with the questionnaire's own `DiscoveryField`, so the help
@@ -50,8 +50,9 @@ export function ProjectContextCard({
       <CardHeader>
         <CardTitle>Project context</CardTitle>
         <CardDescription>
-          The goal is printed on the quote. A redesign or a regulated industry
-          adds Discovery work.
+          The goal is printed on the quote. Replacing a site or a regulated
+          industry adds Discovery work; small changes to a live site drop the
+          new-site setup.
         </CardDescription>
         {help ? <CardAction>{help}</CardAction> : null}
       </CardHeader>
@@ -98,7 +99,7 @@ export function ContextSuggestions({ quote }: { quote: ClientQuote }) {
   if (ctx.is_redesign) {
     all.push({
       key: "redesign",
-      why: "It's a redesign",
+      why: "It replaces their current site",
       match: "site audit",
       line: {
         title: ctx.current_url ? `Site audit of ${ctx.current_url} (redesign)` : "Site audit (redesign)",

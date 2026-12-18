@@ -35,6 +35,9 @@ import { EstherFace } from "@/components/features/esther-estimate/EstherFace";
 import { useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import type { ProposalZohoLink } from "@/types/proposal.types";
 
+import { DealBreakersFields } from "@/components/features/proposals/DealBreakers";
+import type { DealBreakers } from "@/lib/estimator/deal-breakers";
+
 import { EstherDetails, initialDraft, toConfirmed, type DetailsDraft } from "./EstherDetails";
 import { EstherMagic } from "./EstherMagic";
 
@@ -83,6 +86,7 @@ export function EstherEstimateFlow({
   const [pasteMode, setPasteMode] = React.useState(false);
   const [pasted, setPasted] = React.useState("");
   const [note, setNote] = React.useState("");
+  const [dealBreakers, setDealBreakers] = React.useState<DealBreakers>({ picked: [] });
   const [dragging, setDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scan, setScan] = React.useState<ScanResult | null>(null);
@@ -137,7 +141,14 @@ export function EstherEstimateFlow({
     return form;
   };
 
-  const canRead = pasteMode ? pasted.trim().length >= 40 : Boolean(file);
+  // A ticked deal-breaker needs its amount / list before Esther can use it.
+  const dealIncomplete = dealBreakers.picked.some(
+    (k) =>
+      (k === "budget" && !((dealBreakers.budget_cap ?? 0) > 0)) ||
+      (k === "must_haves" && !dealBreakers.must_haves?.trim()) ||
+      (k === "other" && !dealBreakers.other?.trim()),
+  );
+  const canRead = (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete;
 
   const read = async () => {
     const ctl = new AbortController();
@@ -167,7 +178,10 @@ export function EstherEstimateFlow({
     setError(null);
     setTried(true);
     setStep("drafting");
-    const answers = toConfirmed(draft);
+    const answers = {
+      ...toConfirmed(draft),
+      deal_breakers: dealBreakers.picked.length ? dealBreakers : null,
+    };
     try {
       const form = documentForm();
       form.set("scan", JSON.stringify(scan));
@@ -358,6 +372,18 @@ export function EstherEstimateFlow({
                   placeholder="e.g. They already have a logo. Budget is tight."
                 />
               </label>
+              <fieldset className="flex flex-col gap-2 rounded-xl border border-border/70 p-3">
+                <legend className="px-1 text-sm font-medium">
+                  {"Deal-breakers "}
+                  <span className="font-normal text-muted-foreground">(optional) — what the client won&apos;t move on</span>
+                </legend>
+                <DealBreakersFields value={dealBreakers} onChange={setDealBreakers} />
+                {dealIncomplete ? (
+                  <p className="text-xs text-destructive">Fill in the amount or list for each one you ticked.</p>
+                ) : dealBreakers.picked.includes("deadline") ? (
+                  <p className="text-xs text-muted-foreground">Esther asks for the deadline date in a moment.</p>
+                ) : null}
+              </fieldset>
               <p className="text-xs text-muted-foreground">
                 {"The document is sent to Anthropic's Claude to read it. Nothing is saved until Esther's estimate is ready."}
               </p>
@@ -383,6 +409,7 @@ export function EstherEstimateFlow({
               onBack={() => setStep("drop")}
               onBuild={() => void build()}
               startAtReview={tried}
+              deadlineRequired={dealBreakers.picked.includes("deadline")}
             />
           ) : null}
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PRIMARY_GOAL_OPTIONS, REGULATED_TYPE_OPTIONS } from "@/lib/discovery/constants";
+import { PRIMARY_GOAL_OPTIONS, REGULATED_TYPE_OPTIONS, STARTING_POINT_OPTIONS } from "@/lib/discovery/constants";
 import { PROPOSAL_PLATFORM_OPTIONS } from "@/lib/proposal-catalog";
 import type {
   ConfirmedAnswers,
@@ -21,6 +21,7 @@ import type {
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
 import { EstherFace, type EstherMood } from "@/components/features/esther-estimate/EstherFace";
+import type { StartingPoint } from "@/types/discovery.types";
 import type { ProposalZohoLink } from "@/types/proposal.types";
 
 /**
@@ -39,7 +40,7 @@ export type DetailsDraft = {
   client_name: string;
   platform: Platform | null;
   primary_goal: Goal | null;
-  is_redesign: boolean | null;
+  starting_point: StartingPoint | null;
   current_url: string;
   regulated_industry: boolean | null;
   regulated_type: Regulated | null;
@@ -63,7 +64,7 @@ export function initialDraft(scan: ScanResult): DetailsDraft {
     client_name: scan.client_name ?? "",
     platform: known(scan.platform),
     primary_goal: known(scan.primary_goal),
-    is_redesign: known(scan.is_redesign),
+    starting_point: known(scan.starting_point),
     current_url: scan.current_url.value ?? "",
     regulated_industry: known(scan.regulated_industry),
     regulated_type: known(scan.regulated_type),
@@ -77,16 +78,22 @@ export function initialDraft(scan: ScanResult): DetailsDraft {
 }
 
 /** What still has to be answered before Esther can build — the button's countdown. */
-export function missingAnswers(d: DetailsDraft, zoho: ProposalZohoLink | null): string[] {
+export function missingAnswers(
+  d: DetailsDraft,
+  zoho: ProposalZohoLink | null,
+  /** Deadline is a deal-breaker: "No fixed deadline" won't do. */
+  deadlineRequired = false,
+): string[] {
   const out: string[] = [];
   if (!d.title.trim()) out.push("Estimate title");
   if (isSupabaseConfigured ? !zoho?.account_id : false) out.push("Client");
   if (!d.platform) out.push("Platform");
   if (d.start_date === null) out.push("Start date");
   if (d.hard_deadline === null) out.push("Deadline");
+  else if (deadlineRequired && !d.hard_deadline) out.push("Deadline date (it's a deal-breaker)");
   if (d.review_days === null) out.push("Client review time");
   if (d.blackout === null) out.push("Blackout periods");
-  if (d.is_redesign === null) out.push("Redesign");
+  if (d.starting_point === null) out.push("Starting point");
   if (d.regulated_industry === null) out.push("Regulated industry");
   if (d.regulated_industry && !d.regulated_type) out.push("Industry type");
   return out;
@@ -98,7 +105,7 @@ export function toConfirmed(d: DetailsDraft): ConfirmedAnswers {
     client_name: d.client_name.trim(),
     platform: d.platform ?? "custom",
     primary_goal: d.primary_goal,
-    is_redesign: d.is_redesign ?? false,
+    starting_point: d.starting_point ?? "new",
     current_url: d.current_url.trim(),
     regulated_industry: d.regulated_industry ?? false,
     regulated_type: d.regulated_industry ? d.regulated_type : null,
@@ -206,7 +213,7 @@ type FieldKey =
   | "hard_deadline"
   | "review_days"
   | "blackout"
-  | "is_redesign"
+  | "starting_point"
   | "regulated_industry"
   | "primary_goal";
 
@@ -216,7 +223,7 @@ const FIELD_ORDER: FieldKey[] = [
   "hard_deadline",
   "review_days",
   "blackout",
-  "is_redesign",
+  "starting_point",
   "regulated_industry",
   "primary_goal",
 ];
@@ -239,7 +246,11 @@ const QUESTION: Record<FieldKey, { ask: string; help?: string; short: string }> 
     help: "Holiday closures, a busy season, an event.",
     short: "Blackout periods",
   },
-  is_redesign: { ask: "Is this a redesign of a website they already have?", short: "Redesign" },
+  starting_point: {
+    ask: "What's the starting point?",
+    help: "Small changes = the site stays as it is and we add or update a few pages or features.",
+    short: "Starting point",
+  },
   regulated_industry: {
     ask: "Is the client in a regulated industry?",
     help: "Healthcare, finance, legal or education add a compliance review.",
@@ -280,6 +291,7 @@ export function EstherDetails({
   onBack,
   onBuild,
   startAtReview = false,
+  deadlineRequired = false,
 }: {
   scan: ScanResult;
   fileName: string;
@@ -292,6 +304,8 @@ export function EstherDetails({
   onBuild: () => void;
   /** Back from a failed draft: land on the review, not the start. */
   startAtReview?: boolean;
+  /** Deadline was ticked as a deal-breaker on the first screen. */
+  deadlineRequired?: boolean;
 }) {
   const set = <K extends keyof DetailsDraft>(k: K, v: DetailsDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
@@ -349,7 +363,7 @@ export function EstherDetails({
   };
 
   const questionById = new Map(scan.questions.map((q) => [q.id, q]));
-  const missing = missingAnswers(draft, zoho);
+  const missing = missingAnswers(draft, zoho, deadlineRequired);
 
   /** Whether this screen's answer lets Next go (optional ones always do). */
   const answered = (s: StepId): boolean => {
@@ -386,8 +400,10 @@ export function EstherDetails({
         return draft.review_days === null ? "—" : `${draft.review_days} working day${draft.review_days === 1 ? "" : "s"}`;
       case "blackout":
         return draft.blackout === null ? "—" : draft.blackout ? `Yes${draft.blackout_notes.trim() ? ` — ${draft.blackout_notes.trim()}` : ""}` : "No";
-      case "is_redesign":
-        return draft.is_redesign === null ? "—" : draft.is_redesign ? `Yes${draft.current_url.trim() ? ` — ${draft.current_url.trim()}` : ""}` : "No";
+      case "starting_point":
+        return draft.starting_point === null
+          ? "—"
+          : `${STARTING_POINT_OPTIONS.find((o) => o.value === draft.starting_point)?.label}${draft.starting_point !== "new" && draft.current_url.trim() ? ` — ${draft.current_url.trim()}` : ""}`;
       case "regulated_industry":
         return draft.regulated_industry === null
           ? "—"
@@ -470,19 +486,19 @@ export function EstherDetails({
             ) : null}
           </>
         );
-      case "is_redesign":
+      case "starting_point":
         return (
           <>
             <Chips
-              label="Redesign"
-              value={draft.is_redesign}
+              label="Starting point"
+              value={draft.starting_point}
               onChange={(v) => {
-                set("is_redesign", v);
-                if (!v) answerAndGo();
+                set("starting_point", v as StartingPoint);
+                if (v === "new") answerAndGo();
               }}
-              options={YES_NO}
+              options={STARTING_POINT_OPTIONS.map((o) => ({ value: o.value as StartingPoint, label: o.label }))}
             />
-            {draft.is_redesign ? (
+            {draft.starting_point && draft.starting_point !== "new" ? (
               <Input
                 aria-label="Current website address"
                 autoFocus

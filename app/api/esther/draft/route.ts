@@ -4,6 +4,7 @@ import {
   askEsther,
   draftTask,
   loadHistory,
+  ratesText,
   EstherError,
   errorResponse,
   readDocument,
@@ -48,7 +49,14 @@ export async function POST(req: Request) {
     );
     const draft = await askEsther({
       doc,
-      task: draftTask(todayIso(), scan.data, answers.data, answers.data.platform, history.prompt),
+      task: draftTask(
+        todayIso(),
+        scan.data,
+        answers.data,
+        answers.data.platform,
+        history.prompt,
+        answers.data.deal_breakers?.picked.includes("budget") ? await ratesText() : "",
+      ),
       schema: draftResultSchema,
       step: "draft",
       signal: req.signal,

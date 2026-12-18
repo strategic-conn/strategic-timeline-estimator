@@ -8,7 +8,7 @@
  */
 
 import type { ProposalPlatform } from "@/lib/proposal-catalog";
-import type { DiscoveryProject } from "@/types/discovery.types";
+import type { DiscoveryProject, StartingPoint } from "@/types/discovery.types";
 
 export type { ProposalPlatform };
 
@@ -290,6 +290,8 @@ export interface ProposalSchedulePlan {
 export interface ProposalContext {
   primary_goal?: string;
   primary_goal_other?: string;
+  starting_point?: StartingPoint | "";
+  /** Legacy (before starting_point): read only as a fallback by `contextOf`. */
   is_redesign?: boolean;
   current_url?: string;
   regulated_industry?: boolean;
@@ -308,6 +310,8 @@ export interface ProposalContext {
    * developer should check. Read by the Line items tab's "Esther's draft" card.
    */
   esther?: import("@/lib/esther/estimate/types").EstherDraftMeta | null;
+  /** What the client won't move on (Setup / Esther's first screen) — `lib/estimator/deal-breakers.ts`. */
+  deal_breakers?: import("@/lib/estimator/deal-breakers").DealBreakers | null;
 }
 
 export interface ClientQuote {

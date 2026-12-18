@@ -140,10 +140,11 @@ export function contextFromAnswers(
 ): ProposalContext {
   return {
     primary_goal: a.primary_goal ?? undefined,
-    is_redesign: a.is_redesign,
-    current_url: a.is_redesign ? a.current_url.trim() || undefined : undefined,
+    starting_point: a.starting_point,
+    current_url: a.starting_point !== "new" ? a.current_url.trim() || undefined : undefined,
     regulated_industry: a.regulated_industry,
     regulated_type: a.regulated_industry ? (a.regulated_type ?? undefined) : undefined,
+    deal_breakers: a.deal_breakers?.picked.length ? a.deal_breakers : undefined,
     assumptions: draft.assumptions.map((s) => tidy(s, 300)).filter(Boolean).slice(0, 25),
     esther: meta,
   };

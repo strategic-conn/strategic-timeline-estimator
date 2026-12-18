@@ -47,7 +47,7 @@ const SCAN: ScanResult = {
   summary: "A small bakery wants a new website with an online order form and a menu page.",
   platform: sourced("wordpress", "document", "we use WordPress today"),
   primary_goal: sourced("lead_gen", "guess"),
-  is_redesign: sourced(true, "document", "replace our old site"),
+  starting_point: sourced("replace", "document", "replace our old site"),
   current_url: sourced("https://example.com", "document", "example.com"),
   regulated_industry: sourced(false, "guess"),
   regulated_type: sourced(null),
@@ -110,7 +110,7 @@ const ANSWERS: ConfirmedAnswers = {
   client_name: "Sunrise Bakery",
   platform: "wordpress",
   primary_goal: "lead_gen",
-  is_redesign: true,
+  starting_point: "replace",
   current_url: "https://example.com",
   regulated_industry: false,
   regulated_type: "legal",
@@ -253,7 +253,7 @@ test.describe("rules (pure)", () => {
     const meta = { file_name: "brief.txt", drafted_at: "", summary: "", requirements: [], uncovered: [], open_questions: [] };
     const ctx = contextFromAnswers(ANSWERS, DRAFT, meta);
     expect(ctx).toMatchObject({
-      is_redesign: true,
+      starting_point: "replace",
       current_url: "https://example.com",
       regulated_industry: false,
       regulated_type: undefined, // not regulated → no type
@@ -413,13 +413,13 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   const build = flow.getByRole("button", { name: /build my estimate/i });
   await expect(flow.getByTestId("esther-missing")).toContainText("All set");
   const review = flow.getByTestId("esther-review");
-  await expect(review.locator('[data-review="is_redesign"]')).toContainText("Yes — https://example.com");
+  await expect(review.locator('[data-review="starting_point"]')).toContainText("Replacing their current website — https://example.com");
   await expect(review.locator('[data-review="review_days"]')).toContainText("5 working days");
   await expect(review.locator('[data-review="q:Q1"]')).toContainText("Up to 10");
 
   // Changing a found answer shows the client's words, then comes back here.
-  await review.locator('[data-review="is_redesign"]').click();
-  await at("is_redesign");
+  await review.locator('[data-review="starting_point"]').click();
+  await at("starting_point");
   await expect(flow.getByText("“replace our old site”")).toBeVisible();
   await flow.getByRole("button", { name: /^done$/i }).click();
   await at("review");

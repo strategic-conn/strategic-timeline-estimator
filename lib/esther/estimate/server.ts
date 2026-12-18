@@ -6,6 +6,9 @@ import mammoth from "mammoth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { STARTING_POINTS } from "@/lib/discovery/constants";
+import { dealBreakersPrompt } from "@/lib/estimator/deal-breakers";
+import { DEFAULT_HOURLY_RATES, type HourlyRate } from "@/lib/pricing/hourly-rates";
 import { catalogForPlatform, type ProposalPlatform } from "@/lib/proposal-catalog";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -188,6 +191,12 @@ How you work:
 - Be honest about what the document says. Mark something as found in the document only when it is actually stated there, and quote the exact words. When you are inferring, say it is a guess. When it is not there, say so instead of inventing it.
 - The agency's own past estimates, when you are given them, show how its developers really break work down and size it. Follow them first: their task breakdown, which setup, testing and fixing rounds they include, and their hours for the same kind of work. Then use the catalog of standard tasks for work they don't cover. A custom task is for work neither covers, sized realistically for one developer.`;
 
+const STARTING_LABEL: Record<(typeof STARTING_POINTS)[number], string> = {
+  new: "brand-new website",
+  replace: "replacing their current website",
+  change: "small changes to their live site (no new-site setup, platform setup or domain work)",
+};
+
 const PLATFORMS_HELP = `Platform values: "wordpress" (WordPress), "shopify" (Shopify store), "wix", "squarespace", "php" (custom PHP / HTML / CSS site), "react_next" (custom React / Next.js web app or portal), "custom" (anything else).`;
 
 function scanTask(today: string, note: string): string {
@@ -201,6 +210,7 @@ Fields with {value, source, quote}:
 - review_days: working days the client needs to review and approve each stage.
 - blackout: periods when the client is unavailable or the site must not change (holiday closures, peak season, events). blackout_notes describes them.
 - ${PLATFORMS_HELP} If the platform isn't named, guess from what they need.
+- starting_point: new (no website yet, or starting over from nothing), replace (a new site that takes over from their current one) or change (small changes — a few pages or features — to their live site). current_url is that current site's address.
 - primary_goal: lead_gen, ecommerce, brand_awareness, recruiting, customer_portal, event_registration or other.
 - regulated_type: healthcare, finance, legal, education or other — only when regulated_industry is true.
 
@@ -210,7 +220,7 @@ summary: two or three plain sentences on what the client wants.
 
 requirements: every distinct thing the client asks for — pages, features, integrations, content, design, SEO, hosting, training, migration — one per item, so nothing is missed. id "R1", "R2", …; area is a short group name ("Pages", "Online store", "Integrations", "Content", "Design", "SEO", "Hosting", …); text is a plain sentence under 140 characters; quote is the exact words, or "" (empty).
 
-questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, redesign, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice") and suggested (your best guess as the answer text, or "" when you have none).`;
+questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, starting point, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice") and suggested (your best guess as the answer text, or "" when you have none).`;
 }
 
 /**
@@ -220,6 +230,24 @@ questions: at most 6 questions whose answers would clearly change the hours and 
  * Never throws: no history is a valid answer, and a draft shouldn't fail
  * because the reference couldn't be read.
  */
+/** Hourly rates as "IT L1 $100, …" — only fetched when a budget cap is a deal-breaker. */
+export async function ratesText(): Promise<string> {
+  let rates = DEFAULT_HOURLY_RATES;
+  if (isSupabaseConfigured) {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase.from("hourly_rates").select("responsible,level,rate");
+      if (data?.length) rates = data as unknown as HourlyRate[];
+    } catch {
+      // The defaults are close enough for a sizing hint.
+    }
+  }
+  return rates
+    .filter((r) => Number(r.rate) > 0)
+    .map((r) => `${r.responsible} L${r.level} $${Number(r.rate)}`)
+    .join(", ");
+}
+
 export async function loadHistory(platform: ProposalPlatform, briefText: string): Promise<EstherHistory> {
   const none: EstherHistory = { used: [], actuals: {}, prompt: "" };
   if (!isSupabaseConfigured) return none;
@@ -290,8 +318,10 @@ function draftTask(
   answers: ConfirmedAnswers,
   platform: ProposalPlatform,
   history = "",
+  rates = "",
 ): string {
   const catalog = catalogForPlatform(platform);
+  const dealBreakers = dealBreakersPrompt(answers.deal_breakers, answers.hard_deadline);
   const rows = catalog
     .map(
       (c) =>
@@ -307,9 +337,17 @@ function draftTask(
 Confirmed by the coordinator:
 - Platform: ${answers.platform}
 - Goal: ${answers.primary_goal ?? "not set"}
-- Redesign of an existing site: ${answers.is_redesign ? `yes${answers.current_url ? ` (${answers.current_url})` : ""}` : "no"}
+- Starting point: ${STARTING_LABEL[answers.starting_point]}${answers.starting_point !== "new" && answers.current_url ? ` (${answers.current_url})` : ""}
 - Regulated industry: ${answers.regulated_industry ? (answers.regulated_type ?? "yes") : "no"}
-${extra ? `\nAnswers to your questions:\n${extra}\n` : ""}
+${extra ? `\nAnswers to your questions:\n${extra}\n` : ""}${
+  dealBreakers
+    ? `
+Deal-breakers — the client won't move on these:
+${dealBreakers}
+Draft the scope to fit them. If the requirements likely won't fit (too much work for the deadline, or a price over the budget), keep the must-haves, size the rest lean, and add an open question naming what could move to a phase 2.${rates ? ` The price is each line's hours × its role's hourly rate: ${rates}.` : ""}
+`
+    : ""
+}
 Requirements you found in the document:
 ${requirements}
 

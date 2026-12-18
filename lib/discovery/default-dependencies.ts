@@ -45,7 +45,8 @@ const RULES: Rule[] = [
   { phase: "seo", title: "Schema markup", after: ["Keyword research"] },
   // Launch: checklist → DNS → smoke test → handoff.
   { phase: "launch", title: "DNS / SSL configuration", after: ["Pre-launch checklist"] },
-  { phase: "launch", title: "Smoke testing", after: ["DNS / SSL configuration"] },
+  // The checklist too: small changes to a live site have no DNS step.
+  { phase: "launch", title: "Smoke testing", after: ["DNS / SSL configuration", "Pre-launch checklist"] },
   { phase: "launch", title: "Handoff documentation", after: ["Smoke testing"] },
   { phase: "launch", title: "CMS training session", after: ["Smoke testing"] },
 ];

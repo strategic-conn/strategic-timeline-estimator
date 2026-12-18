@@ -172,6 +172,15 @@ export const RISK_LEVEL_META: Record<
 // ── Dropdown option lists ────────────────────────────────────────────────────
 export type Option = { value: string; label: string };
 
+/** "What's the starting point?" — the values, in the order they're offered. */
+export const STARTING_POINTS = ["new", "replace", "change"] as const;
+
+export const STARTING_POINT_OPTIONS: Option[] = [
+  { value: "new", label: "Brand-new website" },
+  { value: "replace", label: "Replacing their current website" },
+  { value: "change", label: "Small changes to a live site (pages or features)" },
+];
+
 export const PRIMARY_GOAL_OPTIONS: Option[] = [
   { value: "lead_gen", label: "Lead Gen" },
   { value: "ecommerce", label: "E-Commerce" },
@@ -280,6 +289,7 @@ export function createEmptyDiscoveryProject(): Omit<
     client_name: "",
     primary_goal: "",
     primary_goal_other: "",
+    starting_point: "",
     is_redesign: false,
     current_url: "",
     regulated_industry: false,

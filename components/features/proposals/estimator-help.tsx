@@ -183,15 +183,51 @@ const HELP = {
             Excel, client preview). It changes no hours.
           </li>
           <li>
-            <strong>Redesign</strong>: a site audit of the current site. With
-            the questionnaire it adds 3–5 h to Discovery; without it, Line
-            items offers a site-audit line to add.
+            <strong>Starting point</strong>: Brand-new, Replacing their
+            current website, or Small changes to a live site. Replacing adds a
+            site audit (3–5 h of Discovery with the questionnaire; a suggested
+            line without it). Small changes drops the new-site setup, platform
+            setup and DNS / SSL work from the questionnaire&apos;s estimate.
           </li>
           <li>
             <strong>Regulated industry</strong>: a compliance review. 4–8 h of
             Discovery with the questionnaire; a suggested line without it.
           </li>
         </ul>
+      </>
+    ),
+  },
+  dealBreakers: {
+    label: "deal-breakers",
+    title: "Deal-breakers",
+    body: (
+      <>
+        <p>
+          Tick what the client won&apos;t move on, before the estimate is
+          built. Esther reads them before she drafts and tries to fit the
+          scope to them.
+        </p>
+        <ul className="list-disc space-y-0.5 pl-4">
+          <li>
+            <strong>Deadline</strong>: the planned launch must be on or before
+            the client&apos;s deadline.
+          </li>
+          <li>
+            <strong>Budget cap</strong>: the estimate&apos;s price, risk buffer
+            included, must not go over the amount.
+          </li>
+          <li>
+            <strong>Must-haves</strong>,{" "}<strong>Compliance</strong>{" "}and{" "}
+            <strong>Other</strong>: written down, so nobody drops them.
+            Compliance also needs the regulated industry set under Project
+            context.
+          </li>
+        </ul>
+        <p>
+          A ticked one that isn&apos;t met shows in red here and under Before
+          you send, and{" "}<strong>Send to Zoho</strong>{" "}waits until it&apos;s
+          met, or unticked.
+        </p>
       </>
     ),
   },

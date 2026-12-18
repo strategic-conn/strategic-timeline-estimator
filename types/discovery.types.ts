@@ -8,6 +8,9 @@
  * Proposals estimator — it can hand its result off to a ClientQuote.
  */
 
+/** Brand-new site · replacing an existing site · small changes to a live site. */
+export type StartingPoint = "new" | "replace" | "change";
+
 // ── Discovery project (mirrors the 64 DB columns in the spec) ───────────────
 export interface DiscoveryProject {
   id: string;
@@ -18,6 +21,11 @@ export interface DiscoveryProject {
   primary_goal: string;
   /** Free text when `primary_goal` is "other". */
   primary_goal_other: string;
+  /** "What's the starting point?" — "" until answered. Replaces the old
+   *  redesign yes/no; `contextOf` maps an old answer (yes ⇒ replace, no ⇒ new). */
+  starting_point: StartingPoint | "";
+  /** Derived from `starting_point` (= "replace") by `contextOf`; kept because
+   *  the engine and older answers read it. */
   is_redesign: boolean;
   current_url: string;
   regulated_industry: boolean;

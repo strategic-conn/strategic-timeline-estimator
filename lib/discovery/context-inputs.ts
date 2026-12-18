@@ -5,8 +5,8 @@ import type { DiscoveryProject } from "@/types/discovery.types";
 import type { ClientQuote, ProposalContext } from "@/types/proposal.types";
 
 /**
- * An estimate's project context: primary business goal, "is this a redesign?"
- * (+ current URL) and "regulated industry?" (+ industry type).
+ * An estimate's project context: primary business goal, "what's the starting
+ * point?" (+ current URL) and "regulated industry?" (+ industry type).
  *
  * These were questionnaire section 1, so an estimate built straight from line
  * items never asked them. Since 2026-11-12 they are on the Setup tab for every
@@ -18,6 +18,7 @@ import type { ClientQuote, ProposalContext } from "@/types/proposal.types";
 export const CONTEXT_FIELDS = [
   "primary_goal",
   "primary_goal_other",
+  "starting_point",
   "is_redesign",
   "current_url",
   "regulated_industry",
@@ -28,16 +29,26 @@ export const CONTEXT_FIELDS = [
 type Q = Pick<ClientQuote, "context" | "discovery" | "platform">;
 
 /** The seven answers (not `assumptions`, which a guided quote keeps elsewhere). */
-export type ContextAnswers = Required<Omit<ProposalContext, "assumptions" | "esther">>;
+export type ContextAnswers = Required<Omit<ProposalContext, "assumptions" | "esther" | "deal_breakers">>;
 
 export function contextOf(quote: Q): ContextAnswers {
   const c = quote.context ?? {};
   const d = quote.discovery ?? null;
   const implied = PLATFORM_IMPLIES[quote.platform]?.primary_goal;
+  // Saved before the question was three-way, the answer was the redesign
+  // yes/no. Answers that HAVE the key (even "") are newer and never read it.
+  const fromLegacy = (r?: boolean) => (r === undefined ? undefined : r ? "replace" : "new");
+  const start =
+    c.starting_point ||
+    fromLegacy(c.is_redesign) ||
+    (d && (d.starting_point ?? fromLegacy(d.is_redesign))) ||
+    "";
   return {
     primary_goal: implied ?? c.primary_goal ?? d?.primary_goal ?? "",
     primary_goal_other: c.primary_goal_other ?? d?.primary_goal_other ?? "",
-    is_redesign: c.is_redesign ?? d?.is_redesign ?? false,
+    starting_point: start,
+    // Derived, so the engine's audit and every older reader agree with the answer.
+    is_redesign: start === "replace",
     current_url: c.current_url ?? d?.current_url ?? "",
     regulated_industry: c.regulated_industry ?? d?.regulated_industry ?? false,
     regulated_type: c.regulated_type ?? d?.regulated_type ?? "",

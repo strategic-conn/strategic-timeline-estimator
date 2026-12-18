@@ -206,7 +206,7 @@ supabase/               # migrations/ 0001 schema · 0002 rls · 0003–0009 men
                         #   0051 notification emails (notifications.emailed_at + profiles.email_notifications) ·
                         #   0052 two-factor: restrictive `mfa_aal2` policy on every public table
                         #   0053 workspace_settings (one row: sprint length in weeks; admin-set)
-                        #   0054 proposals.context (Setup's goal / redesign / regulated industry)
+                        #   0054 proposals.context (Setup's goal / starting point / regulated industry)
                         #   0055 esther_references (uploaded past estimates; admin writes, manager reads)
                         #   0056 estimate_reviews (dev / creative review of an estimate's hours)
                         #   + README - `npm run db:push`
@@ -460,7 +460,7 @@ interface ClientQuote {
   `e2e/assumption-groups.spec.ts` (rules + the editor, live).
   **The questionnaire asks only what changes its estimate** (2026-11-12).
   What every estimate needs moved out of it, because an estimate that goes
-  straight to Line items never opens it: **goal, redesign (+ URL), regulated
+  straight to Line items never opens it: **goal, starting point (+ URL), regulated
   industry (+ type) → Setup → Project context** (`ProjectContextCard`, the
   questionnaire's own `DiscoveryField` on `SETUP_SECTION` = 0, stored in
   **`proposals.context`**, migration **0054**), and the schedule answers →
@@ -472,7 +472,20 @@ interface ClientQuote {
   regulated industry can't add questionnaire hours, so Line items offers the
   line instead (`ContextSuggestions`: "Site audit (redesign)" 4 h, "Compliance
   review" 6 h, Project Manager → Discovery phase; hidden once a line with that
-  title exists). Section 7's leftovers (stakeholders, first-time client) merged
+  title exists).
+  **"Is this a redesign?" became "What's the starting point?"** (2026-12-18,
+  `starting_point`: Brand-new website · Replacing their current website ·
+  Small changes to a live site (pages or features), `STARTING_POINT_OPTIONS`).
+  Replacing = the old "yes" (site audit, URL required). Small changes needs
+  the URL too and drops the new-site tasks from a guided estimate
+  (Development setup & architecture, Platform setup, DNS / SSL) and adds a
+  "Changes to the live site …" assumption. `is_redesign` is now DERIVED by
+  `contextOf` (= replace); an answer saved before has no `starting_point` key
+  and maps yes ⇒ Replacing, no ⇒ Brand-new, so existing estimates keep their
+  hours. Esther's scan + confirmed answers carry `starting_point` too. Not
+  required yet (Abby decides required questions, plan item 3); domain /
+  hosting hours for Brand-new are also still hers to set.
+  `e2e/project-context.spec.ts`. Section 7's leftovers (stakeholders, first-time client) merged
   into section 1, now **"Client & Context"**: the questionnaire is **7 steps**,
   numbered by POSITION (`DiscoveryWizard`) while section ids stay 1–6, 8
   because `skipped_sections` stores them. `proposals.context` is in all three
@@ -546,6 +559,31 @@ send**, like the tour copy.
    (re-keyed with `startEditing`; the textarea's autoFocus scrolls it into
    view). It used to only switch to Client preview, which was already open,
    so the button looked dead.
+
+**Deal-breakers** (2026-12-18, `lib/estimator/deal-breakers.ts`, pure,
+`e2e/deal-breakers.spec.ts`). What the client won't move on, ticked per
+estimate: **Deadline · Budget cap · Must-have features · Compliance · Other**.
+Stored in `proposals.context.deal_breakers` (`{picked, budget_cap,
+must_haves, other}`, inside the jsonb — no migration). Ticked on Setup
+(`DealBreakersCard`, first card; Deadline edits `schedule_plan.hard_deadline`
+in place) and on Esther's first screen (`DealBreakersFields`, carried in
+`ConfirmedAnswers.deal_breakers` and saved by `contextFromAnswers`).
+ - **`dealBreakerStatus(quote, launch)`** checks each: Deadline = the people
+   plan's launch (`useQuoteSchedule().finish`) on or before the deadline (no
+   date = not met, nothing planned = unknown); Budget = `quotePricing().grandAmount`
+   (risk buffer included) ≤ the cap; Must-haves / Other need text;
+   Compliance needs the regulated industry set (so the review is priced).
+ - **A ticked one not met blocks Send to Zoho** (toast + "Go to Setup"); it
+   also leads Review → Before you send in red. The way out is meeting it or
+   unticking it — no admin skip. Approve is not gated; frozen quotes aren't
+   re-judged.
+ - **Esther** gets them in the draft prompt (`dealBreakersPrompt`): fit the
+   scope, and name what could move to a phase 2 as an open question. With a
+   budget she also gets the hourly rates (`ratesText`, live `hourly_rates`,
+   else the defaults). A ticked Deadline makes a real date required in her
+   conversation ("No fixed deadline" won't do); a ticked budget / list needs
+   its amount / text before "Let Esther read it".
+ - Plan: `docs/Estimator-Revisions-Plan.html` (item 6; items 1 + 3 next).
 
 **Pricing (per line, pricing plan Phase 3):** a line's price is **its effective hours × its own `rate`** — the rate of its **role + level** (`responsible` + `level`, e.g. IT Level 2), **snapshotted onto the line when it is added**. Editing a rate in Settings therefore never reprices an existing quote (plan decision 1); the Adjust tab's **`QuoteRatesCard`** says when today's rates would change the price and offers **"Update to current rates"** behind an old → new preview, writing the same object it rendered (`repriceToCurrentRates` → `applyCurrentRates`, one store write for `line_items` + `addons.rates`). Add-on hours are priced at their role's Level 1 rate (`ADDON_ROLE`: Responsive → IT, Design → Creative, QA → QA Tester, PM → Project Manager), snapshotted as `addons.rates`. The money helpers are **`lineAmount` / `quotePricing` / `formatAmount` / `splitAmount`** (`lib/constants/proposal-estimator.ts`); who-does-what is **`lib/pricing/line-pricing.ts`** — every line is created through **`withPricing`** (catalog row's role → guided phase's role via `PHASE_ROLE` → freehand IT Level 1). Each line is **rounded to whole dollars** and the total is the sum of those, so the PDF/Excel lines always add up to the header. The header shows hours and price only (no "avg $X/h" — removed 2026-11-05 as confusing); the Adjust tab's Hourly rates card breaks the price down by role + level, rate, hours and amount (`rateBreakdown`, `lib/pricing/line-pricing.ts`). The coordinator can change a line's role in its details panel, which snapshots that role's rate **as of now**. **Client documents (PDF, the in-app preview, Excel) show prices only — never a role, level or rate.**
 
@@ -990,7 +1028,7 @@ in one dialog, **nothing written until the end**:
  2. **Reading** — `POST /api/esther/scan`: Claude reads it and returns, per
     field, the value + its source (`document` with the client's exact words /
     `guess` / `none`): title, client, platform, Setup's context (goal,
-    redesign + URL, regulated + type) and the Adjust tab's schedule (start,
+    starting point + URL, regulated + type) and the Adjust tab's schedule (start,
     hard deadline, review days, blackout + notes); every requirement
     (`R1…`, with a quote); and ≤ 6 questions that would change the hours.
     `EstherMagic` is the working animation (her face, thinking, in an orbit
@@ -1021,7 +1059,7 @@ in one dialog, **nothing written until the end**:
     review. A failed or stopped draft comes back to the review. **Build my
     estimate** (on the review) waits for: title, client (Find in Zoho, pre-searched with the
     name Esther found; typed in demo mode), platform, start, deadline, review
-    time, blackout, redesign, regulated (+ type). Esther's own questions are
+    time, blackout, starting point, regulated (+ type). Esther's own questions are
     optional: "Not sure" = she assumes and writes the assumption.
  4. **Drafting** — `POST /api/esther/draft`: same document + the scan + the
     confirmed answers + this platform's catalog → lines (catalog rows by id,

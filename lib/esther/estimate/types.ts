@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { STARTING_POINTS } from "@/lib/discovery/constants";
+import { DEAL_BREAKER_KEYS } from "@/lib/estimator/deal-breakers";
 import { RESPONSIBLE_ROLES } from "@/lib/pricing/hourly-rates";
 
 /**
@@ -55,7 +57,7 @@ export const scanResultSchema = z.object({
   summary: z.string(),
   platform: sourced(z.enum(ESTHER_PLATFORMS).nullable()),
   primary_goal: sourced(z.enum(ESTHER_GOALS).nullable()),
-  is_redesign: sourced(z.boolean().nullable()),
+  starting_point: sourced(z.enum(STARTING_POINTS).nullable()),
   current_url: sourced(z.string().nullable()),
   regulated_industry: sourced(z.boolean().nullable()),
   regulated_type: sourced(z.enum(ESTHER_REGULATED).nullable()),
@@ -114,7 +116,7 @@ export const confirmedAnswersSchema = z.object({
   client_name: z.string().max(200),
   platform: z.enum(ESTHER_PLATFORMS),
   primary_goal: z.enum(ESTHER_GOALS).nullable(),
-  is_redesign: z.boolean(),
+  starting_point: z.enum(STARTING_POINTS),
   current_url: z.string().max(500),
   regulated_industry: z.boolean(),
   regulated_type: z.enum(ESTHER_REGULATED).nullable(),
@@ -125,6 +127,16 @@ export const confirmedAnswersSchema = z.object({
   blackout_notes: z.string().max(1000),
   /** Esther's own questions: id → the answer as text ("" = "not sure, assume"). */
   extra: z.record(z.string(), z.string().max(1000)),
+  /** Ticked on Esther's first screen — saved on the estimate as Setup's deal-breakers. */
+  deal_breakers: z
+    .object({
+      picked: z.array(z.enum(DEAL_BREAKER_KEYS)).max(DEAL_BREAKER_KEYS.length),
+      budget_cap: z.number().min(0).max(100_000_000).nullable().optional(),
+      must_haves: z.string().max(1000).optional(),
+      other: z.string().max(1000).optional(),
+    })
+    .nullable()
+    .optional(),
 });
 export type ConfirmedAnswers = z.infer<typeof confirmedAnswersSchema>;
 

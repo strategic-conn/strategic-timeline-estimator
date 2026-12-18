@@ -6,6 +6,7 @@ import {
   HOSTING_OPTIONS,
   PAYMENT_GATEWAY_OPTIONS,
   PRIMARY_GOAL_OPTIONS,
+  STARTING_POINT_OPTIONS,
   PRODUCT_COUNT_BANDS,
   REGULATED_TYPE_OPTIONS,
   type Option,
@@ -130,6 +131,10 @@ function otherField(
   return { id, section, label, type: "text", visibleWhen: when, requiredWhen: when };
 }
 
+/** Replacing or changing a site that is live today — so it has an address. */
+const hasLiveSite = (p: DiscoveryProject) =>
+  p.starting_point === "replace" || p.starting_point === "change";
+
 export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
   // ── Section 1 ──────────────────────────────────────────────────────────
   // NOTE: project + client name are not asked here — they are the estimate title
@@ -148,11 +153,13 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
   },
   otherField("primary_goal_other", "primary_goal", SETUP_SECTION, "Other goal — please specify"),
   {
-    id: "is_redesign",
+    id: "starting_point",
     section: SETUP_SECTION,
-    label: "Is this a redesign / rebuild?",
-    type: "toggle",
-    impact: "+3–5 hrs Discovery (site audit); enables redirect mapping",
+    label: "What's the starting point?",
+    type: "dropdown",
+    options: STARTING_POINT_OPTIONS,
+    impact:
+      "Replacing: +3–5 hrs Discovery (site audit). Small changes: no new-site setup, platform setup or DNS / SSL",
   },
   {
     id: "current_url",
@@ -160,9 +167,9 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     label: "Current Website URL",
     type: "url",
     placeholder: "https://…",
-    visibleWhen: (p) => p.is_redesign,
-    requiredWhen: (p) => p.is_redesign,
-    impact: "Required for the audit",
+    visibleWhen: (p) => hasLiveSite(p),
+    requiredWhen: (p) => hasLiveSite(p),
+    impact: "The site we audit or change",
   },
   {
     id: "regulated_industry",

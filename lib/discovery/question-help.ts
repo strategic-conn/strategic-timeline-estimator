@@ -14,9 +14,9 @@ export const QUESTION_HELP: Partial<Record<DiscoveryFieldId, string>> = {
   primary_goal:
     "The one outcome the client most wants from the site, such as more leads, online sales or hiring. It's printed on the quote for context and doesn't change the hours, so pick the closest match.",
   primary_goal_other: "Describe the goal in a few words, the way the client put it. This is what the quote will show.",
-  is_redesign:
-    "Yes if the client already has a website we're replacing or rebuilding. We then audit the old site first and can map old links to new pages so search rankings aren't lost.",
-  current_url: "The address of the site being replaced, so the team can audit it. Paste the full link, including https://.",
+  starting_point:
+    "Brand-new: the client has no website yet, or wants to start over from nothing. Replacing: we build a new site that takes over from the one they have now; we audit the old site first and can map old links to new pages so search rankings aren't lost. Small changes: the site stays as it is and we add or update a few pages or features on it, so there's no new-site setup or launch.",
+  current_url: "The address of the client's current site, so the team can audit it or work on it. Paste the full link, including https://.",
   regulated_industry:
     "Yes if the client works in a field with rules about what a website can say or collect, such as healthcare, finance, legal or education. It adds a compliance review and makes the project riskier.",
   regulated_type: "Which regulated field the client is in. It tells the team which rules to check during the compliance review.",
