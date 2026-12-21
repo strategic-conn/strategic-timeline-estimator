@@ -560,6 +560,39 @@ send**, like the tour copy.
    view). It used to only switch to Client preview, which was already open,
    so the button looked dead.
 
+**Required answers are never a silent blank** (revision 3, 2026-12-19,
+`lib/discovery/unresolved.ts`, pure, `e2e/unresolved-answers.spec.ts`). A
+blank required number counted as 0 (no pages = no page hours), so:
+ - **Generate line items asks first** (`MissingAnswersDialog`) for every
+   blank required questionnaire answer (`missingRequired`; Setup's own
+   questions excluded). Each row: answer it in place (the questionnaire's own
+   `DiscoveryField`), **"Not sure — assume X"** (the question's `assume`, in
+   `questions.ts`: 10 pages, 4 templates, 2 languages, multi-step forms,
+   1–49 products, Stripe, copy pages = pages, the platform's first host), or
+   **Skip** after "Are you sure this won't change the timeline or the price?".
+   Never blocked; anyone may skip. The list is fixed while open so a row
+   doesn't vanish mid-typing.
+ - Logged on **`discovery.unresolved`** (`{field: {kind, by, at}}`, inside
+   the jsonb — no migration); a real answer clears its entry
+   (`clearUnresolved` in `handleScopeChange`). Assumed answers join the
+   generated assumptions as "Label: value (assumed, not confirmed)" → the
+   **Still to confirm** group.
+ - **Before you send** repeats it ("N required answers assumed or skipped",
+   who + when), including Esther's skipped questions. A warning, not a gate.
+ - **Esther labels her questions** (`affects`: hours / timeline / both /
+   neither, scan schema). Anything but "neither" shows "Changes the …", its
+   "Not sure" chip assumes her guess (`"X (assumed, not confirmed)"`), and
+   Skip asks the same "Are you sure?"; skips travel as
+   `ConfirmedAnswers.skipped` (the prompt says add no work for them) and are
+   logged on `context.esther.skipped`.
+ - **Save draft** (editor header) only reassures: every change already saves
+   as it's made. **Esther's "Save and finish later"** (her questions'
+   footer) saves her reading + the answers on a placeholder estimate
+   (`context.esther_pending`, no lines; "Waiting for your answers" on the
+   list). Its editor shows **Continue with Esther**, which reopens the
+   questions; before drafting she asks for the client's file again (never
+   stored), and the placeholder is replaced by the drafted estimate.
+
 **Deal-breakers** (2026-12-18, `lib/estimator/deal-breakers.ts`, pure,
 `e2e/deal-breakers.spec.ts`). What the client won't move on, ticked per
 estimate: **Deadline · Budget cap · Must-have features · Compliance · Other**.

@@ -27,7 +27,7 @@ export type FieldType =
 
 export type DiscoveryFieldId = keyof Omit<
   DiscoveryProject,
-  "id" | "created_at" | "updated_at" | "skipped_sections"
+  "id" | "created_at" | "updated_at" | "skipped_sections" | "unresolved"
 >;
 
 export interface DiscoveryQuestion {
@@ -48,6 +48,8 @@ export interface DiscoveryQuestion {
   required?: boolean;
   /** Conditionally required (e.g. URL only when redesign). */
   requiredWhen?: (p: DiscoveryProject) => boolean;
+  /** "Not sure" stand-in: the value to assume when the client hasn't said (revision 3). */
+  assume?: (p: DiscoveryProject) => string | number;
   /** Hidden until the condition is met. */
   visibleWhen?: (p: DiscoveryProject) => boolean;
   /** Inline warning (e.g. client copy not ready). */
@@ -197,6 +199,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     type: "number",
     min: 1,
     required: true,
+    assume: () => 10,
     impact: "Dev base: pages × 1.5–2 hrs",
   },
   {
@@ -206,6 +209,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     type: "number",
     min: 1,
     required: true,
+    assume: (p) => Math.min(4, Number(p.total_pages) || 4),
     impact: "Templates × 4–5 hrs dev; × 4–6 hrs design",
   },
   { id: "has_blog", section: 2, label: "Blog / News / Resource Section?", type: "toggle", impact: "+6–10 hrs Development" },
@@ -240,6 +244,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     min: 2,
     visibleWhen: (p) => p.multi_language,
     requiredWhen: (p) => p.multi_language,
+    assume: () => 2,
     impact: "Hours × (count − 1)",
   },
   { id: "has_custom_forms", section: 2, label: "Custom Forms?", type: "toggle", impact: "+3–16 hrs by complexity" },
@@ -251,6 +256,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     options: FORM_COMPLEXITY_OPTIONS,
     visibleWhen: (p) => p.has_custom_forms,
     requiredWhen: (p) => p.has_custom_forms,
+    assume: () => "multi_step",
     impact: "Basic +3–6 · Multi-step +6–10 · Conditional +10–16",
   },
   {
@@ -270,6 +276,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     options: PRODUCT_COUNT_BANDS,
     visibleWhen: (p) => p.has_ecommerce,
     requiredWhen: (p) => p.has_ecommerce,
+    assume: () => 1,
     impact: "50+ products adds +6–10 hrs",
   },
   {
@@ -280,6 +287,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     options: PAYMENT_GATEWAY_OPTIONS,
     visibleWhen: (p) => p.has_ecommerce,
     requiredWhen: (p) => p.has_ecommerce,
+    assume: () => "stripe",
     impact: "Non-Stripe adds +3–6 hrs",
   },
   otherField("payment_gateway_other", "payment_gateway", 2, "Other gateway — please specify"),
@@ -323,6 +331,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     min: 1,
     visibleWhen: (p) => p.sc_writes_copy,
     requiredWhen: (p) => p.sc_writes_copy,
+    assume: (p) => Number(p.total_pages) || 10,
     impact: "Each page 1.5–2 hrs",
   },
   {
@@ -358,6 +367,7 @@ export const DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     // Only show hosts compatible with the platform (e.g. no Shopify host on WordPress).
     optionsFor: (p) => hostingOptionsFor(p.platform),
     required: true,
+    assume: (p) => hostingOptionsFor(p.platform)[0]?.value ?? "",
     impact: "Affects setup time noted in dev",
     // Hosted platforms (Shopify/Wix/Squarespace) host the site — set, not asked.
     visibleWhen: (p) => !isImplied("hosting_environment", p.platform),

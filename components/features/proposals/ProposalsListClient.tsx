@@ -546,6 +546,11 @@ export function ProposalsListClient() {
                         >
                           {PROPOSAL_STATUS_META[q.status ?? "draft"].label}
                         </Badge>
+                        {q.context?.esther_pending ? (
+                          <Badge variant="outline" className="border-primary/40 font-normal text-primary dark:text-indigo-300">
+                            Waiting for your answers
+                          </Badge>
+                        ) : null}
                         <ZohoStageBadge
                           stage={q.zoho?.stage}
                           syncedAt={q.zoho?.stage_synced_at ?? q.zoho?.imported_at}

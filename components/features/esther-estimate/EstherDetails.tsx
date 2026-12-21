@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, ArrowRight, ChevronDown, FileText, Link2, Pencil, Search, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, FileText, Link2, Pencil, Save, Search, Sparkles, Wand2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -50,6 +50,8 @@ export type DetailsDraft = {
   blackout: boolean | null;
   blackout_notes: string;
   extra: Record<string, string>;
+  /** Her questions skipped after "Are you sure?" (revision 3). */
+  skipped: string[];
 };
 
 /** A value counts only when it came from the document or a guess — "none" starts blank. */
@@ -74,6 +76,7 @@ export function initialDraft(scan: ScanResult): DetailsDraft {
     blackout: known(scan.blackout),
     blackout_notes: scan.blackout_notes.value ?? "",
     extra: {},
+    skipped: [],
   };
 }
 
@@ -115,6 +118,7 @@ export function toConfirmed(d: DetailsDraft): ConfirmedAnswers {
     blackout: d.blackout ?? false,
     blackout_notes: d.blackout ? d.blackout_notes.trim() : "",
     extra: Object.fromEntries(Object.entries(d.extra).map(([k, v]) => [k, v.trim()])),
+    skipped: d.skipped.filter((id) => !d.extra[id]?.trim()),
   };
 }
 
@@ -292,6 +296,7 @@ export function EstherDetails({
   onBuild,
   startAtReview = false,
   deadlineRequired = false,
+  onSaveLater,
 }: {
   scan: ScanResult;
   fileName: string;
@@ -306,6 +311,8 @@ export function EstherDetails({
   startAtReview?: boolean;
   /** Deadline was ticked as a deal-breaker on the first screen. */
   deadlineRequired?: boolean;
+  /** Save her reading + the answers so far, to finish after asking the client. */
+  onSaveLater?: () => void;
 }) {
   const set = <K extends keyof DetailsDraft>(k: K, v: DetailsDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
@@ -324,6 +331,8 @@ export function EstherDetails({
     };
     return Object.fromEntries(FIELD_ORDER.map((k) => [k, src(k)])) as Record<FieldKey, Source>;
   });
+
+  const questionById = new Map(scan.questions.map((q) => [q.id, q]));
 
   // The questions Esther asks, in order. Found-in-the-document answers are
   // not asked; they wait on the review screen.
@@ -344,6 +353,23 @@ export function EstherDetails({
     setAt((cur) => path[Math.min(path.length - 1, path.indexOf(cur) + 1)]);
   }, [fromReview, path]);
 
+  // Revision 3: a question that changes the hours or dates is skipped only
+  // after an "Are you sure?" — and the skip is logged on the estimate.
+  const [confirmSkipAt, setConfirmSkipAt] = React.useState<StepId | null>(null);
+  const confirmSkip = confirmSkipAt === at;
+  const setConfirmSkip = (on: boolean) => setConfirmSkipAt(on ? at : null);
+  const matters = (s: StepId) => s.startsWith("q:") && questionMatters(questionById.get(s.slice(2)));
+  const next = () => {
+    if (matters(at) && !answeredValue(at, draft) && !draft.skipped.includes(at.slice(2))) return setConfirmSkip(true);
+    goNext();
+  };
+  const confirmTheSkip = () => {
+    const id = at.slice(2);
+    setDraft((d) => ({ ...d, skipped: [...d.skipped.filter((x) => x !== id), id] }));
+    setConfirmSkip(false);
+    goNext();
+  };
+
   const goBack = () => {
     if (fromReview && at !== "review") return setAt("review");
     const i = path.indexOf(at);
@@ -362,7 +388,6 @@ export function EstherDetails({
     advanceTimer.current = setTimeout(goNext, 380);
   };
 
-  const questionById = new Map(scan.questions.map((q) => [q.id, q]));
   const missing = missingAnswers(draft, zoho, deadlineRequired);
 
   /** Whether this screen's answer lets Next go (optional ones always do). */
@@ -614,7 +639,12 @@ export function EstherDetails({
           {row("Client", draft.client_name.trim() && (!isSupabaseConfigured || zoho?.account_id) ? draft.client_name : "—", "client")}
           {FIELD_ORDER.map((k) => row(QUESTION[k].short, display(k), k, sourceOf[k]))}
           {scan.questions.map((q) =>
-            row(q.question, draft.extra[q.id]?.trim() || "Not sure — Esther will assume", `q:${q.id}`),
+            row(
+              q.question,
+              draft.extra[q.id]?.trim() ||
+                (draft.skipped.includes(q.id) ? "Skipped — won't change the hours or dates" : "Not sure — Esther will assume"),
+              `q:${q.id}`,
+            ),
           )}
         </ul>
       </div>
@@ -696,6 +726,11 @@ export function EstherDetails({
         <Bubble id="esther-ask" mood="ask">
           <p className="font-medium">{q.question}</p>
           <p className="mt-1 text-xs text-muted-foreground">{q.why}</p>
+          {questionMatters(q) ? (
+            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400" data-testid="esther-affects">
+              {`Changes the ${q.affects === "both" ? "hours and the timeline" : q.affects}`}
+            </p>
+          ) : null}
         </Bubble>
         <div className="flex flex-col gap-2 sm:pl-12">
           <ExtraAnswer
@@ -703,7 +738,22 @@ export function EstherDetails({
             value={draft.extra[q.id] ?? ""}
             onChange={(v) => setDraft((d) => ({ ...d, extra: { ...d.extra, [q.id]: v } }))}
             onChosen={answerAndGo}
+            matters={questionMatters(q)}
           />
+          {confirmSkip ? (
+            <div role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="esther-skip-confirm">
+              <p className="font-medium">{"Are you sure this won't change the timeline or the price?"}</p>
+              <p className="text-xs text-muted-foreground">{"The skip is saved on the estimate with your name."}</p>
+              <div className="mt-2 flex gap-2">
+                <Button type="button" size="sm" variant="outline" onClick={() => setConfirmSkip(false)}>
+                  Cancel
+                </Button>
+                <Button type="button" size="sm" onClick={confirmTheSkip}>
+                  Yes, skip it
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -741,7 +791,7 @@ export function EstherDetails({
           e.preventDefault();
           if (at === "review") {
             if (!missing.length) onBuild();
-          } else if (answered(at)) goNext();
+          } else if (answered(at)) next();
         }}
         data-testid="esther-step"
         data-step={at}
@@ -770,6 +820,18 @@ export function EstherDetails({
             {missing.length ? `Still to answer: ${missing.join(", ")}` : "All set. Esther will draft the line items next."}
           </p>
         ) : null}
+        {onSaveLater && at !== "intro" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn("gap-1.5", at !== "review" && "sm:mr-auto")}
+            onClick={onSaveLater}
+            title="Saves Esther's reading and your answers. Come back once you've checked with the client or the developers."
+          >
+            <Save className="size-4" aria-hidden />
+            Save and finish later
+          </Button>
+        ) : null}
         <Button type="button" variant="outline" className="gap-1.5" onClick={goBack}>
           <ArrowLeft className="size-4" aria-hidden />
           Back
@@ -780,7 +842,7 @@ export function EstherDetails({
             Build my estimate
           </Button>
         ) : (
-          <Button type="button" className="gap-1.5" disabled={!answered(at)} onClick={goNext}>
+          <Button type="button" className="gap-1.5" disabled={!answered(at)} onClick={next}>
             {nextLabel}
             <ArrowRight className="size-4" aria-hidden />
           </Button>
@@ -788,6 +850,11 @@ export function EstherDetails({
       </DialogFooter>
     </>
   );
+}
+
+/** Anything but "neither" changes the hours or dates (older scans have no label: treat as mattering). */
+function questionMatters(q?: { affects?: string }): boolean {
+  return Boolean(q) && q!.affects !== "neither";
 }
 
 /** Has an optional step actually been answered (for "Skip" vs "Next")? */
@@ -838,13 +905,17 @@ function ExtraAnswer({
   value,
   onChange,
   onChosen,
+  matters = false,
 }: {
   q: ScanResult["questions"][number];
   value: string;
   onChange: (v: string) => void;
   onChosen: () => void;
+  /** Changes the hours or dates: "Not sure" assumes her guess, marked to confirm. */
+  matters?: boolean;
 }) {
-  const NOT_SURE = "";
+  const assumeGuess = matters && q.suggested ? `${q.suggested} (assumed, not confirmed)` : null;
+  const NOT_SURE = assumeGuess ?? "";
   const options =
     q.kind === "yes_no" ? ["Yes", "No"] : q.kind === "choice" ? q.options.slice(0, 6) : [];
   return (
@@ -857,7 +928,7 @@ function ExtraAnswer({
             onChange(v);
             onChosen();
           }}
-          options={[...options.map((o) => ({ value: o, label: o })), { value: NOT_SURE, label: "Not sure" }]}
+          options={[...options.map((o) => ({ value: o, label: o })), { value: NOT_SURE, label: assumeGuess ? `Not sure — assume ${q.suggested}` : "Not sure" }]}
         />
       ) : (
         <Input
@@ -871,7 +942,7 @@ function ExtraAnswer({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      {q.suggested && value !== q.suggested ? (
+      {q.suggested && value !== q.suggested && !assumeGuess ? (
         <button
           type="button"
           onClick={() => {
@@ -884,7 +955,25 @@ function ExtraAnswer({
           {`Use my guess: ${q.suggested}`}
         </button>
       ) : null}
-      <p className="text-xs text-muted-foreground">{"Not sure? Skip it — I'll assume, and the assumption goes on the quote."}</p>
+      <p className="text-xs text-muted-foreground">
+        {matters
+          ? q.suggested
+            ? `Not sure? Assume ${q.suggested} — it goes on the quote as "to confirm".`
+            : "Not sure? Skip it — I'll assume, and the assumption goes on the quote as \"to confirm\"."
+          : "Not sure? Skip it — I'll assume, and the assumption goes on the quote."}
+      </p>
+      {assumeGuess && !options.length ? (
+        <button
+          type="button"
+          onClick={() => {
+            onChange(assumeGuess);
+            onChosen();
+          }}
+          className="flex min-h-6 w-fit items-center gap-1.5 text-xs text-primary dark:text-indigo-300 underline-offset-4 hover:underline"
+        >
+          {`Not sure — assume ${q.suggested}`}
+        </button>
+      ) : null}
     </>
   );
 }

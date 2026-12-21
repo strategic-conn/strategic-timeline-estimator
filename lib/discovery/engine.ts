@@ -2,6 +2,7 @@
  * Discovery estimation engine — converts a DiscoveryProject into Min/Mid/Max hours
  * per phase and task. Pure & deterministic; mirrors the SC Estimator spec §3.1.
  */
+import { assumedAssumptions } from "@/lib/discovery/unresolved";
 import {
   CRM_OPTIONS,
   EMAIL_OPTIONS,
@@ -408,5 +409,6 @@ function buildAssumptions(p: DiscoveryProject): string[] {
     a.push(`Post-launch retainer: ${num(p.retainer_hours_per_month)} hrs/month (separate line)`);
   const out = DISCOVERY_SECTIONS.filter((s) => isSectionSkipped(p, s.n)).map((s) => s.title);
   if (out.length) a.push(`Not in this project: ${out.join(", ")}`);
+  a.push(...assumedAssumptions(p));
   return a;
 }

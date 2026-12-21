@@ -4,6 +4,7 @@ import {
   quoteIsFrozen,
 } from "@/lib/constants/proposal-estimator";
 import { PHASE_META } from "@/lib/discovery/constants";
+import { unresolvedRows } from "@/lib/discovery/unresolved";
 import type { ClientQuote, ProposalLineItem } from "@/types/proposal.types";
 
 /**
@@ -35,13 +36,13 @@ export function needsDevConfirm(
 }
 
 export type SendCheck = {
-  id: "dev-hours" | "no-pm" | "no-qa" | "no-assumptions" | "no-content-seo";
+  id: "dev-hours" | "unresolved" | "no-pm" | "no-qa" | "no-assumptions" | "no-content-seo";
   /** warn = probably wrong if sent as is; info = worth a look, often fine. */
   tone: "warn" | "info";
   title: string;
   detail: string;
   /** Where the fix is: an editor tab, or "add-line" = add `line` in one click. */
-  fix: "lines" | "adjust" | "review" | "add-line";
+  fix: "lines" | "guided" | "adjust" | "review" | "add-line";
   fixLabel: string;
   /** For "add-line": the line item the fix adds. */
   line?: Partial<ProposalLineItem>;
@@ -97,6 +98,26 @@ export function sendChecks(
       detail: `${names}${unconfirmed.length > 3 ? ` and ${unconfirmed.length - 3} more` : ""}. Not in the catalog, so the hours are a guess until a developer confirms them.`,
       fix: "lines",
       fixLabel: "Review lines",
+    });
+  }
+
+  // Revision 3: the second "are you sure?" — required answers someone assumed
+  // or skipped, with who and when.
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const unresolved = [
+    ...(quote.discovery ? unresolvedRows(quote.discovery) : []).map(
+      (r) => `${r.q.label}: ${r.entry.kind === "assumed" ? `assumed ${r.value}` : "skipped"} (${r.entry.by}, ${day(r.entry.at)})`,
+    ),
+    ...(quote.context?.esther?.skipped ?? []).map((k) => `"${k.question}": skipped (${k.by}, ${day(k.at)})`),
+  ];
+  if (unresolved.length) {
+    out.push({
+      id: "unresolved",
+      tone: "warn",
+      title: `${unresolved.length} required answer${unresolved.length === 1 ? "" : "s"} assumed or skipped`,
+      detail: `${unresolved.join("; ")}. Assumed ones print on the quote as "to confirm". Sure they're right?`,
+      fix: quote.discovery ? "guided" : "lines",
+      fixLabel: "Review answers",
     });
   }
 

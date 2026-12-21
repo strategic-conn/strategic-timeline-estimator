@@ -119,6 +119,14 @@ export interface DiscoveryProject {
    */
   assumptions?: string[] | null;
 
+  /**
+   * Required answers someone decided not to fill in (revision 3): "assumed"
+   * wrote a stand-in value (printed as "to confirm"), "skipped" left it blank
+   * after confirming it won't change the hours or dates. Keyed by question id;
+   * cleared when the question is answered. Who + when are the log.
+   */
+  unresolved?: Record<string, UnresolvedAnswer>;
+
   created_at: string;
   updated_at: string;
 }
@@ -237,4 +245,11 @@ export interface TrackerState {
   phaseStatus: Record<string, PhaseStatus>;
   hoursLogged: Record<string, number>;
   phaseNotes: Record<string, string>;
+}
+
+export interface UnresolvedAnswer {
+  kind: "assumed" | "skipped";
+  /** Name of who decided. */
+  by: string;
+  at: string;
 }

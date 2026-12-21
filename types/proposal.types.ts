@@ -310,6 +310,20 @@ export interface ProposalContext {
    * developer should check. Read by the Line items tab's "Esther's draft" card.
    */
   esther?: import("@/lib/esther/estimate/types").EstherDraftMeta | null;
+  /**
+   * "Save and finish later" in Let Esther estimate (revision 3): her reading
+   * and the answers so far, while the coordinator checks with the client. The
+   * client's file is NOT kept — it is dropped again before she drafts.
+   * Cleared (the row replaced) once she drafts.
+   */
+  esther_pending?: {
+    scan: import("@/lib/esther/estimate/types").ScanResult;
+    draft: import("@/components/features/esther-estimate/EstherDetails").DetailsDraft;
+    deal_breakers: import("@/lib/estimator/deal-breakers").DealBreakers;
+    note: string;
+    file_name: string;
+    saved_at: string;
+  } | null;
   /** What the client won't move on (Setup / Esther's first screen) — `lib/estimator/deal-breakers.ts`. */
   deal_breakers?: import("@/lib/estimator/deal-breakers").DealBreakers | null;
 }

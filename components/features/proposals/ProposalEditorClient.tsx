@@ -3,6 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store/auth-store";
+import { format, parseISO } from "date-fns";
+import { EstherEstimateFlow } from "@/components/features/esther-estimate/EstherEstimateFlow";
+import { EstherFace } from "@/components/features/esther-estimate/EstherFace";
+import { MissingAnswersDialog } from "@/components/features/proposals/MissingAnswersDialog";
+import { clearUnresolved, missingRequired } from "@/lib/discovery/unresolved";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +30,7 @@ import {
   Sparkles,
   Trash2,
   TriangleAlert,
+  Save,
   Upload,
   Wand2,
   X,
@@ -628,8 +635,9 @@ export function ProposalEditorClient({
   const handleScopeChange = React.useCallback(
     (id: DiscoveryFieldId, value: string | number | boolean | null) => {
       if (!quote?.discovery) return;
+      // A real answer replaces an assumption or a skip (revision 3).
       setDiscovery(quote.id, {
-        ...quote.discovery,
+        ...clearUnresolved(quote.discovery, id),
         [id]: value,
         updated_at: new Date().toISOString(),
       } as DiscoveryProject);
@@ -654,9 +662,18 @@ export function ProposalEditorClient({
   const realLineCount = quote
     ? quote.line_items.filter((li) => li.title.trim()).length
     : 0;
-  const requestGenerateLines = () => {
+  const continueGenerate = () => {
     if (realLineCount > 0) setRegenConfirm(true);
     else handleGenerateLines();
+  };
+  // Revision 3: blank required answers are answered, assumed or skipped first.
+  const [missingIds, setMissingIds] = React.useState<DiscoveryFieldId[] | null>(null);
+  const userName = useAuthStore((s) => s.user.name);
+  const [estherResume, setEstherResume] = React.useState(false);
+  const requestGenerateLines = () => {
+    const missing = quote?.discovery ? missingRequired(quote.discovery) : [];
+    if (missing.length) setMissingIds(missing.map((q) => q.id));
+    else continueGenerate();
   };
 
   const handlePrint = () => {
@@ -806,6 +823,25 @@ export function ProposalEditorClient({
             .join(" · ")}
           actions={
             <div className="flex flex-wrap items-center justify-end gap-2 max-sm:justify-start">
+              {/* Revision 3: reassurance while the coordinator checks with the
+                  client or the developers. Every change already saves as it's
+                  made (a refused write rolls back with an error toast), so
+                  this only says so. */}
+              {!quoteIsFrozen(quote) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() =>
+                    toast.success("Draft saved", {
+                      description: "Every change saves as you make it. Come back to it any time from Estimates.",
+                    })
+                  }
+                >
+                  <Save className="size-4" aria-hidden />
+                  Save draft
+                </Button>
+              ) : null}
               <Select
                 value={quote.status}
                 onValueChange={(v) =>
@@ -990,6 +1026,48 @@ export function ProposalEditorClient({
           }
         />
 
+        {/* "Save and finish later" in Let Esther estimate (revision 3). */}
+        {quote.context?.esther_pending ? (
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+            data-testid="esther-pending"
+          >
+            <EstherFace mood="ask" className="size-10" />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Esther is waiting for your answers</p>
+              <p className="text-sm text-muted-foreground">
+                {`Saved ${format(parseISO(quote.context.esther_pending.saved_at), "MMM d")}. Pick up the questions where you left off; you'll drop the client's file again before she drafts.`}
+              </p>
+            </div>
+            <Button className="gap-1.5" onClick={() => setEstherResume(true)}>
+              <Sparkles className="size-4" aria-hidden />
+              Continue with Esther
+            </Button>
+            {estherResume ? (
+              <EstherEstimateFlow
+                open
+                onOpenChange={setEstherResume}
+                resume={{ quoteId: quote.id, pending: quote.context.esther_pending, zoho: quote.zoho ?? null }}
+              />
+            ) : null}
+          </div>
+        ) : null}
+
+        {quote.discovery ? (
+          <MissingAnswersDialog
+            open={missingIds !== null}
+            ids={missingIds ?? []}
+            project={quote.discovery}
+            by={userName || "Someone"}
+            onChange={handleScopeChange}
+            onSave={(next) => setDiscovery(quote.id, { ...next, updated_at: new Date().toISOString() })}
+            onClose={() => setMissingIds(null)}
+            onContinue={() => {
+              setMissingIds(null);
+              continueGenerate();
+            }}
+          />
+        ) : null}
         <AlertDialog open={regenConfirm} onOpenChange={setRegenConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -2038,7 +2116,7 @@ export function ProposalEditorClient({
               quote={quote}
               dealBroken={dealBroken}
               onFix={(where) => {
-                if (where === "setup") setTab("setup");
+                if (where === "setup" || where === "guided") setTab(where);
                 else if (where === "review") {
                   setReviewTab("preview");
                   setEditAssumptions((n) => n + 1);

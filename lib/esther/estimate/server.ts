@@ -220,7 +220,7 @@ summary: two or three plain sentences on what the client wants.
 
 requirements: every distinct thing the client asks for — pages, features, integrations, content, design, SEO, hosting, training, migration — one per item, so nothing is missed. id "R1", "R2", …; area is a short group name ("Pages", "Online store", "Integrations", "Content", "Design", "SEO", "Hosting", …); text is a plain sentence under 140 characters; quote is the exact words, or "" (empty).
 
-questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, starting point, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice") and suggested (your best guess as the answer text, or "" when you have none).`;
+questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, starting point, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice") and suggested (your best guess as the answer text, or "" when you have none) and affects: what the answer changes — "hours", "timeline", "both" or "neither" (only a question whose answer changes neither the hours nor the dates is "neither").`;
 }
 
 /**
@@ -328,8 +328,17 @@ function draftTask(
         `${c.id} | ${c.module} | ${c.name} | ${c.base_hours} h | ${c.responsible} L${c.level} | ${c.description.replace(/\s+/g, " ").slice(0, 160)}`,
     )
     .join("\n");
+  const skipped = new Set(answers.skipped ?? []);
   const extra = scan.questions
-    .map((q) => `- ${q.question} → ${answers.extra[q.id]?.trim() || "(not sure — make a reasonable assumption and list it in assumptions)"}`)
+    .map(
+      (q) =>
+        `- ${q.question} → ${
+          answers.extra[q.id]?.trim() ||
+          (skipped.has(q.id)
+            ? "(skipped — the coordinator says it doesn't change the hours or dates; add no work for it)"
+            : "(not sure — make a reasonable assumption and list it in assumptions, ending \"(to confirm)\")")
+        }`,
+    )
     .join("\n");
   const requirements = scan.requirements.map((r) => `${r.id} [${r.area}] ${r.text}`).join("\n");
   return `Today is ${today}. Draft the line items for this estimate. Return the JSON described by the schema.

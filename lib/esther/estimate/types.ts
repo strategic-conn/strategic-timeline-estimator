@@ -76,6 +76,8 @@ export const scanResultSchema = z.object({
       kind: z.enum(["choice", "number", "yes_no", "text"]),
       options: z.array(z.string()),
       suggested: z.string(),
+      /** What the answer moves (revision 3). Anything but "neither" can't be skipped without a confirm. */
+      affects: z.enum(["hours", "timeline", "both", "neither"]),
     }),
   ),
 });
@@ -127,6 +129,8 @@ export const confirmedAnswersSchema = z.object({
   blackout_notes: z.string().max(1000),
   /** Esther's own questions: id → the answer as text ("" = "not sure, assume"). */
   extra: z.record(z.string(), z.string().max(1000)),
+  /** Her questions the coordinator skipped after confirming they change nothing. */
+  skipped: z.array(z.string().max(40)).max(20).optional(),
   /** Ticked on Esther's first screen — saved on the estimate as Setup's deal-breakers. */
   deal_breakers: z
     .object({
@@ -153,6 +157,8 @@ export interface EstherDraftMeta {
   based_on?: string[];
   /** How many uploaded past estimates (Settings → Esther's past estimates) she was shown. */
   references_used?: number;
+  /** Her questions skipped as "won't change the hours or dates" — the log (revision 3). */
+  skipped?: { question: string; by: string; at: string }[];
 }
 
 /** The errors the routes return, so the UI can say something useful for each. */

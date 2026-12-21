@@ -69,6 +69,7 @@ const SCAN: ScanResult = {
       kind: "choice",
       options: ["Up to 10", "10 to 30", "More than 30"],
       suggested: "Up to 10",
+      affects: "hours",
     },
   ],
 };
@@ -404,9 +405,15 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   await at("primary_goal");
   await next.click();
 
-  // Esther's own question: her guess in one tap.
+  // Esther's own question changes the hours, so skipping asks first
+  // (revision 3); "Not sure" assumes her guess, marked to confirm.
   await at("q:Q1");
-  await flow.getByRole("button", { name: /use my guess/i }).click();
+  await expect(flow.getByTestId("esther-affects")).toHaveText("Changes the hours");
+  await next.click();
+  await expect(flow.getByTestId("esther-skip-confirm")).toBeVisible();
+  await flow.getByRole("button", { name: "Cancel" }).click();
+  await at("q:Q1");
+  await flow.getByRole("radio", { name: "Not sure — assume Up to 10" }).click();
 
   // The review: everything she'll use, found answers included.
   await at("review");
@@ -415,7 +422,7 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   const review = flow.getByTestId("esther-review");
   await expect(review.locator('[data-review="starting_point"]')).toContainText("Replacing their current website — https://example.com");
   await expect(review.locator('[data-review="review_days"]')).toContainText("5 working days");
-  await expect(review.locator('[data-review="q:Q1"]')).toContainText("Up to 10");
+  await expect(review.locator('[data-review="q:Q1"]')).toContainText("Up to 10 (assumed, not confirmed)");
 
   // Changing a found answer shows the client's words, then comes back here.
   await review.locator('[data-review="starting_point"]').click();
@@ -529,4 +536,53 @@ test("the dropzone takes Excel and CSV, and names what it takes when it can't", 
   }
   await input.setInputFiles({ name: "x.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") });
   await expect(flow.getByRole("alert")).toContainText("Excel (.xlsx), CSV");
+});
+
+test("Esther: save and finish later keeps her reading and reopens at the questions", async ({ page }) => {
+  test.skip(!sbUrl || !sbKey, "needs the live database");
+  test.setTimeout(120_000);
+  await mockEsther(page);
+  await page.goto("/proposals");
+  await waitForApp(page);
+  await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+  await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+  const flow = page.getByTestId("esther-flow");
+  await flow.getByTestId("esther-file-input").setInputFiles({
+    name: "bakery-brief.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Sunrise Bakery wants a new WordPress site to replace our old site, with order cakes online."),
+  });
+  await flow.getByRole("button", { name: /let esther read it/i }).click();
+  const step = flow.getByTestId("esther-step");
+  await expect(step).toHaveAttribute("data-step", "intro", { timeout: 15_000 });
+  await flow.getByRole("button", { name: /let's go/i }).click();
+  await flow.getByRole("button", { name: /save and finish later/i }).click();
+  await expect(page.getByText("Saved — finish it later")).toBeVisible();
+
+  const rows = await (
+    await fetch(
+      `${sbUrl}/rest/v1/proposals?title=eq.${encodeURIComponent(`${E2E_PREFIX} Esther bakery site`)}&context->esther_pending=not.is.null&select=id,line_items,context`,
+      { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` } },
+    )
+  ).json();
+  const ids: string[] = rows.map((r: { id: string }) => r.id);
+  try {
+    expect(rows).toHaveLength(1);
+    expect(rows[0].line_items).toEqual([]);
+    expect(rows[0].context.esther_pending.file_name).toBe("bakery-brief.txt");
+    await expect(page.getByText("Waiting for your answers").first()).toBeVisible();
+
+    // Reopen: straight back into the questions.
+    await page.goto(`/proposals/${ids[0]}`);
+    await waitForApp(page);
+    await page.getByTestId("esther-pending").getByRole("button", { name: /continue with esther/i }).click();
+    await expect(step).toHaveAttribute("data-step", "intro");
+  } finally {
+    for (const id of ids) {
+      await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, {
+        method: "DELETE",
+        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      });
+    }
+  }
 });
