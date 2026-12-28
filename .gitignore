@@ -51,3 +51,5 @@ test-results/
 # client documents used for testing (names, prices) - never commit
 docs/*.xlsx
 docs/*-testing.pdf
+
+docs/zoho-references/

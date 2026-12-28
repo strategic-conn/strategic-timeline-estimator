@@ -144,7 +144,7 @@ import {
   tentativeProject,
 } from "@/lib/discovery/from-line-items";
 import { withQuoteAnswers } from "@/lib/discovery/context-inputs";
-import { isCustomLine, needsDevConfirm } from "@/lib/estimator/send-checks";
+import { isCustomLine, needsDevConfirm, sendBlockers } from "@/lib/estimator/send-checks";
 import { BeforeYouSendCard } from "@/components/features/proposals/BeforeYouSendCard";
 import { DealBreakersCard } from "@/components/features/proposals/DealBreakers";
 import { dealBreakerStatus } from "@/lib/estimator/deal-breakers";
@@ -564,6 +564,8 @@ export function ProposalEditorClient({
   // Send to Zoho until it's met or unticked; an agreed price isn't re-judged.
   const dealStatus = quote ? dealBreakerStatus(quote, plannedFinish) : [];
   const dealBroken = quote && !quoteIsFrozen(quote) ? dealStatus.filter((s) => s.ok === false) : [];
+  // Everything that stops Send to Zoho: deal-breakers, unstaffed tasks, blank required answers.
+  const blockers = quote ? sendBlockers(quote, dealBroken, schedulePreview?.tasks ?? null) : [];
   // The plan's phase dates, for the Gantt — only when a people plan exists
   // (Manual has none, and its phases are the timeline's own anyway).
   const plannedPhases = schedulePreview?.plan ? schedulePreview.sprints : null;
@@ -2050,12 +2052,13 @@ export function ProposalEditorClient({
                       });
                       return;
                     }
-                    if (dealBroken.length) {
+                    if (blockers.length) {
+                      const [first] = blockers;
                       toast.error(
-                        dealBroken.length === 1 ? "A deal-breaker isn't met" : `${dealBroken.length} deal-breakers aren't met`,
+                        blockers.length === 1 ? "Can't send to Zoho yet" : `Can't send to Zoho yet: ${blockers.length} things to fix`,
                         {
-                          description: `${dealBroken.map((s) => `${s.label}: ${s.text}`).join(" ")} Meet it, or untick it on Setup.`,
-                          action: { label: "Go to Setup", onClick: () => setTab("setup") },
+                          description: blockers.map((b) => b.title).join(" · "),
+                          action: { label: first.fixLabel, onClick: () => setTab(first.fix) },
                         },
                       );
                       return;
@@ -2114,7 +2117,7 @@ export function ProposalEditorClient({
             <EstimateReviewCard quote={quote} api={reviewApi} frozen={quoteIsFrozen(quote)} />
             <BeforeYouSendCard
               quote={quote}
-              dealBroken={dealBroken}
+              blockers={blockers}
               onFix={(where) => {
                 if (where === "setup" || where === "guided") setTab(where);
                 else if (where === "review") {

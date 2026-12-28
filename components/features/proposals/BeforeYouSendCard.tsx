@@ -5,8 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { quoteIsFrozen } from "@/lib/constants/proposal-estimator";
-import type { DealBreakerStatus } from "@/lib/estimator/deal-breakers";
-import { sendChecks, type SendCheck } from "@/lib/estimator/send-checks";
+import { sendChecks, type SendBlocker, type SendCheck } from "@/lib/estimator/send-checks";
 import { cn } from "@/lib/utils";
 import { useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import type { ClientQuote } from "@/types/proposal.types";
@@ -15,23 +14,24 @@ import type { ClientQuote } from "@/types/proposal.types";
  * Review → "Before you send": what this estimate is missing that the client
  * would notice later — unconfirmed custom hours, and for a line-items-only
  * estimate the things the questionnaire would have covered (PM, QA,
- * assumptions, content/SEO). Prompts, never gates: each has a one-click fix.
+ * assumptions, content/SEO), each with a one-click fix; what BLOCKS the send
+ * (`sendBlockers`) is listed first, in red.
  * Hidden once the estimate is approved (its price is agreed).
  */
 export function BeforeYouSendCard({
   quote,
-  dealBroken = [],
+  blockers = [],
   onFix,
 }: {
   quote: ClientQuote;
-  /** Ticked deal-breakers that aren't met — listed first, in red. */
-  dealBroken?: DealBreakerStatus[];
+  /** What stops Send to Zoho (`sendBlockers`) — listed first, in red. */
+  blockers?: SendBlocker[];
   onFix: (where: Exclude<SendCheck["fix"], "add-line"> | "setup") => void;
 }) {
   const addLineItem = useProposalEstimatorStore((s) => s.addLineItem);
   if (quoteIsFrozen(quote) || !quote.line_items.some((li) => li.title.trim())) return null;
   const checks = sendChecks(quote);
-  const count = checks.length + dealBroken.length;
+  const count = checks.length + blockers.length;
 
   if (!count) {
     return (
@@ -55,12 +55,12 @@ export function BeforeYouSendCard({
         {`Before you send · ${count} thing${count === 1 ? "" : "s"} to check`}
       </h3>
       <ul className="mt-2 flex flex-col divide-y divide-border/60">
-        {dealBroken.map((d) => (
-          <li key={d.key} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2" data-check={`deal-${d.key}`}>
+        {blockers.map((d) => (
+          <li key={d.key} className="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2" data-check={d.key}>
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-destructive">{`Deal-breaker not met: ${d.label}`}</p>
-              <p className="text-xs text-muted-foreground">{`${d.text} Send to Zoho waits until it's met, or unticked on Setup.`}</p>
+              <p className="text-sm font-medium text-destructive">{d.title}</p>
+              <p className="text-xs text-muted-foreground">{`${d.text} Send to Zoho waits until this is fixed.`}</p>
             </div>
             <Button
               type="button"
@@ -69,7 +69,7 @@ export function BeforeYouSendCard({
               className="h-7 shrink-0 bg-background max-sm:ml-7"
               onClick={() => onFix(d.fix)}
             >
-              {d.fix === "adjust" ? "Go to Adjust" : "Go to Setup"}
+              {d.fixLabel}
             </Button>
           </li>
         ))}

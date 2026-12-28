@@ -579,6 +579,15 @@ blank required number counted as 0 (no pages = no page hours), so:
    **Still to confirm** group.
  - **Before you send** repeats it ("N required answers assumed or skipped",
    who + when), including Esther's skipped questions. A warning, not a gate.
+ - **A required answer still BLANK blocks Send to Zoho** (revision 1,
+   decided 2026-12-21), and so does **a task the people plan can't give to
+   anyone** (`assigneeName` null in `useQuoteSchedule().preview.tasks`;
+   client checkpoints aren't in that list). One pure list, **`sendBlockers`**
+   (`lib/estimator/send-checks.ts`): deal-breakers first, then unstaffed,
+   then required. Red at the top of Before you send; Send to Zoho toasts them
+   with the first one's fix (Adjust / Scope & risk / Setup). No admin skip;
+   frozen quotes and a not-yet-planned estimate aren't judged. Way past an
+   unstaffed task: Fastest, cut the line, or an admin gives someone the key.
  - **Esther labels her questions** (`affects`: hours / timeline / both /
    neither, scan schema). Anything but "neither" shows "Changes the …", its
    "Not sure" chip assumes her guess (`"X (assumed, not confirmed)"`), and

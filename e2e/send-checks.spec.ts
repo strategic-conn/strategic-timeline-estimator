@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { isCustomLine, missingRoleLine, needsDevConfirm, sendChecks } from "../lib/estimator/send-checks";
+import { isCustomLine, missingRoleLine, needsDevConfirm, sendBlockers, sendChecks } from "../lib/estimator/send-checks";
+import { missingRequired } from "../lib/discovery/unresolved";
 import { NEW_ESTIMATE_ADDONS } from "../lib/constants/proposal-estimator";
 import type { ClientQuote, ProposalLineItem } from "../types/proposal.types";
 
@@ -99,4 +100,32 @@ test("a guided estimate is only checked for custom hours; an approved one for no
   const guided = QUOTE({ discovery: {} as never, line_items: [LINE()] });
   expect(ids(guided)).toEqual(["dev-hours"]);
   expect(ids(QUOTE({ status: "approved", line_items: [LINE()] }))).toEqual([]);
+});
+
+test("Send to Zoho is blocked by a task nobody can take and by blank required answers (revision 1)", () => {
+  type Planned = { title: string; assigneeName: string | null; reason: string };
+  const staffed: Planned = { title: "Homepage", assigneeName: "Ana", reason: "IT L2" };
+  const nobody: Planned = { title: "Checkout", assigneeName: null, reason: "Nobody holds IT Level 2 — assign manually" };
+  const keys = (q: ClientQuote, planned: Planned[] | null) =>
+    sendBlockers(q, [], planned).map((b) => b.key);
+
+  const lines = QUOTE({ line_items: [LINE()] });
+  expect(keys(lines, [staffed])).toEqual([]);
+  expect(keys(lines, null)).toEqual([]); // not planned yet = not judged
+  const [b] = sendBlockers(lines, [], [staffed, nobody]);
+  expect(b).toMatchObject({ key: "unstaffed", fix: "adjust", title: "1 task nobody can take" });
+  expect(b.text).toContain("Checkout (Nobody holds IT Level 2");
+
+  // Guided: blank required answers block until each is answered, assumed or skipped.
+  const guided = QUOTE({ discovery: { platform: "wordpress" } as never, line_items: [LINE()] });
+  expect(keys(guided, [staffed])).toEqual(["required"]);
+  const skipped = Object.fromEntries(
+    missingRequired(guided.discovery!).map((q) => [q.id, { kind: "skipped" as const, by: "D", at: "2026-12-21" }]),
+  );
+  expect(keys(QUOTE({ ...guided, discovery: { ...guided.discovery!, unresolved: skipped } }), [staffed])).toEqual([]);
+
+  // Deal-breakers lead; an approved quote is never re-judged.
+  const deal = { key: "budget", label: "Budget cap", ok: false, text: "Over.", fix: "setup" } as const;
+  expect(sendBlockers(lines, [deal], [nobody]).map((x) => x.key)).toEqual(["deal-budget", "unstaffed"]);
+  expect(keys(QUOTE({ status: "approved", line_items: [LINE()] }), [nobody])).toEqual([]);
 });

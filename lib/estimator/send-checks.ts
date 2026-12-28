@@ -4,7 +4,8 @@ import {
   quoteIsFrozen,
 } from "@/lib/constants/proposal-estimator";
 import { PHASE_META } from "@/lib/discovery/constants";
-import { unresolvedRows } from "@/lib/discovery/unresolved";
+import { missingRequired, unresolvedRows } from "@/lib/discovery/unresolved";
+import type { DealBreakerStatus } from "@/lib/estimator/deal-breakers";
 import type { ClientQuote, ProposalLineItem } from "@/types/proposal.types";
 
 /**
@@ -14,7 +15,7 @@ import type { ClientQuote, ProposalLineItem } from "@/types/proposal.types";
  * New-estimate "how do you want to scope it?" choice).
  *
  * Pure, so the Review card, the Send to Zoho dialog and the tests all read the
- * same rules. Nothing here blocks: these are prompts, not gates.
+ * same rules. `sendChecks` are prompts; `sendBlockers` (below) are the gates.
  */
 
 const GUIDED_PHASE_LABELS = new Set(Object.values(PHASE_META).map((m) => m.label));
@@ -173,6 +174,60 @@ export function sendChecks(
       detail: "Fine if the client handles it — then say so in the assumptions.",
       fix: "lines",
       fixLabel: "Browse the catalog",
+    });
+  }
+  return out;
+}
+
+/**
+ * What STOPS Send to Zoho (revision 1, decided 2026-12-21 — Abby: "blocked").
+ * Unlike `sendChecks` these are gates: a ticked deal-breaker not met, a task
+ * the people plan can't give to anyone, or a required questionnaire answer
+ * that is still blank (not answered, assumed or skipped). The way out is
+ * fixing it — no admin skip. Frozen (approved / billed) quotes aren't judged.
+ */
+export type SendBlocker = {
+  key: string;
+  title: string;
+  text: string;
+  fix: "setup" | "adjust" | "guided";
+  fixLabel: string;
+};
+
+export function sendBlockers(
+  quote: ClientQuote,
+  dealBroken: DealBreakerStatus[],
+  /** The people plan's tasks (`useQuoteSchedule().preview.tasks`); null = not planned yet. */
+  planned: { title: string; assigneeName: string | null; reason: string }[] | null,
+): SendBlocker[] {
+  if (quoteIsFrozen(quote)) return [];
+  const out: SendBlocker[] = dealBroken.map((d) => ({
+    key: `deal-${d.key}`,
+    title: `Deal-breaker not met: ${d.label}`,
+    text: d.text,
+    fix: d.fix,
+    fixLabel: d.fix === "adjust" ? "Go to Adjust" : "Go to Setup",
+  }));
+  // Client checkpoints aren't in `planned` (they're the client's time, unstaffed by design).
+  const nobody = (planned ?? []).filter((t) => t.title.trim() && !t.assigneeName);
+  if (nobody.length) {
+    const shown = nobody.slice(0, 3).map((t) => (t.reason ? `${t.title} (${t.reason})` : t.title));
+    out.push({
+      key: "unstaffed",
+      title: `${nobody.length} task${nobody.length === 1 ? "" : "s"} nobody can take`,
+      text: `${shown.join("; ")}${nobody.length > 3 ? `; and ${nobody.length - 3} more` : ""}. Switch to Fastest, cut the work, or ask an admin to give someone the work key.`,
+      fix: "adjust",
+      fixLabel: "Go to Adjust",
+    });
+  }
+  const missing = quote.discovery ? missingRequired(quote.discovery) : [];
+  if (missing.length) {
+    out.push({
+      key: "required",
+      title: `${missing.length} required question${missing.length === 1 ? "" : "s"} unanswered`,
+      text: `${missing.map((q) => q.label).join(", ")}. Answer, assume or skip each on Scope & risk.`,
+      fix: "guided",
+      fixLabel: "Go to Scope & risk",
     });
   }
   return out;
