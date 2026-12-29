@@ -691,7 +691,11 @@ constraints = exactly the old behaviour; Zoho-import estimates don't ask it yet.
    deal-breaker when only that is ticked; 2026-12-29). It's optional: blank =
    she looks in the document, then asks. A typed date is used as is and not
    asked again, unless the document gives a different one (`givenDeadline`,
-   source `conflict`). The budget is on the locked
+   source `conflict`). **A deadline can't be a past day** (today is fine):
+   every deadline box is `DeadlineInput` (`min` + a red message), and
+   `isPastDay` holds back Let Esther read it, Create and open, and Build; a
+   past date in the document is asked about (source `past`). Setup / Adjust
+   save as you type, so there it only warns. The budget is on the locked
    Budget cap deal-breaker. `ConfirmedAnswers.constraint = {keys,
    requirements_complete, strategy}`; `constraintPrompt` tells her what's
    fixed and to estimate honestly, flagging a likely conflict as an open

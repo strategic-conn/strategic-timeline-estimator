@@ -13,6 +13,7 @@ import {
 import * as React from "react";
 
 import { InfoTip } from "@/components/common/info-tip";
+import { DeadlineInput } from "@/components/features/proposals/DeadlineInput";
 import { SchedulePreviewPanel } from "@/components/features/proposals/SchedulePreviewPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -412,12 +413,11 @@ function ScheduleFields({ quote, disabled }: { quote: ClientQuote; disabled: boo
               launch or event. The launch date is checked against it.
             </InfoTip>
           </span>
-          <Input
+          <DeadlineInput
             id="plan-deadline"
-            type="date"
             value={inputs.hardDeadline}
             disabled={disabled}
-            onChange={(e) => save({ hard_deadline: e.target.value })}
+            onChange={(iso) => save({ hard_deadline: iso })}
             className="h-8 w-full"
             aria-describedby="plan-deadline-hint"
             aria-invalid={deadlineBeforeStart || undefined}

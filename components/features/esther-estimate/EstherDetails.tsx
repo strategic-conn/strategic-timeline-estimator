@@ -20,6 +20,8 @@ import type {
 } from "@/lib/esther/estimate/types";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { cn } from "@/lib/utils";
+import { isPastDay } from "@/lib/utils/relative-dates";
+import { DeadlineInput } from "@/components/features/proposals/DeadlineInput";
 import { EstherFace, type EstherMood } from "@/components/features/esther-estimate/EstherFace";
 import type { StartingPoint } from "@/types/discovery.types";
 import type { ProposalZohoLink } from "@/types/proposal.types";
@@ -93,6 +95,7 @@ export function missingAnswers(
   if (!d.platform) out.push("Platform");
   if (d.start_date === null) out.push("Start date");
   if (d.hard_deadline === null) out.push("Deadline");
+  else if (isPastDay(d.hard_deadline)) out.push("A deadline that hasn't passed");
   else if (deadlineRequired && !d.hard_deadline) out.push("Deadline date (it's a deal-breaker)");
   if (d.review_days === null) out.push("Client review time");
   if (d.blackout === null) out.push("Blackout periods");
@@ -167,8 +170,8 @@ const YES_NO = [
   { value: false, label: "No" },
 ];
 
-/** `given` = typed on her first screen; `conflict` = typed, but the document says another date. */
-type AnswerSource = Source | "given" | "conflict";
+/** `given` = typed on her first screen; `conflict` = typed, but the document says another date; `past` = the document's deadline is already over. */
+type AnswerSource = Source | "given" | "conflict" | "past";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -184,14 +187,16 @@ function SourceLine({ source, quote }: { source: AnswerSource | "question"; quot
           ? "You gave me this date"
           : source === "conflict"
             ? "The document gives a different date from yours — which one is right?"
-            : "I couldn't find this in the document";
+            : source === "past"
+              ? "The deadline I found has already passed — what's the new one?"
+              : "I couldn't find this in the document";
   return (
     <span className="mt-2 block text-xs">
       <span
         className={cn(
           "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
           source === "document" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-          (source === "guess" || source === "conflict") && "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+          (source === "guess" || source === "conflict" || source === "past") && "bg-amber-500/15 text-amber-800 dark:text-amber-300",
           (source === "none" || source === "given") && "bg-background/70 text-muted-foreground",
         )}
       >
@@ -353,6 +358,7 @@ export function EstherDetails({
       const s = scan[k].source;
       if (k === "hard_deadline" && givenDeadline)
         return s === "document" && DATE.test(scan[k].value ?? "") && scan[k].value !== givenDeadline ? "conflict" : "given";
+      if (k === "hard_deadline" && s !== "none" && isPastDay(draft.hard_deadline)) return "past";
       return s === "document" && !filled(k) ? "none" : s;
     };
     return Object.fromEntries(FIELD_ORDER.map((k) => [k, src(k)])) as Record<FieldKey, AnswerSource>;
@@ -431,6 +437,8 @@ export function EstherDetails({
         return isSupabaseConfigured ? Boolean(zoho?.account_id) : true;
       case "regulated_industry":
         return draft.regulated_industry === false || (draft.regulated_industry === true && Boolean(draft.regulated_type));
+      case "hard_deadline":
+        return draft.hard_deadline !== null && !isPastDay(draft.hard_deadline);
       case "primary_goal":
       case "intro":
       case "review":
@@ -504,6 +512,7 @@ export function EstherDetails({
             noneLabel="No fixed deadline"
             value={draft.hard_deadline}
             onChange={(v) => set("hard_deadline", v)}
+            deadline
             onNone={answerAndGo}
           />
         );
@@ -907,13 +916,21 @@ function DateAnswer({
   value,
   onChange,
   onNone,
+  deadline = false,
 }: {
   label: string;
   noneLabel: string;
   value: string | null;
   onChange: (v: string) => void;
   onNone: () => void;
+  /** Today or later only. */
+  deadline?: boolean;
 }) {
+  const field = {
+    "aria-label": `${label}: pick a date`,
+    className: cn("h-10 w-auto", value && "border-primary ring-1 ring-primary"),
+    value: value ?? "",
+  };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Chips
@@ -926,13 +943,11 @@ function DateAnswer({
         options={[{ value: "none", label: noneLabel }]}
       />
       <span className="text-xs text-muted-foreground">or</span>
-      <Input
-        type="date"
-        aria-label={`${label}: pick a date`}
-        className={cn("h-10 w-auto", value && "border-primary ring-1 ring-primary")}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      {deadline ? (
+        <DeadlineInput {...field} onChange={onChange} />
+      ) : (
+        <Input type="date" {...field} onChange={(e) => onChange(e.target.value)} />
+      )}
     </div>
   );
 }

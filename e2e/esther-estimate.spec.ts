@@ -649,7 +649,7 @@ test("Esther: save and finish later works on the first screen and reopens it as 
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^scope/i }).click();
   await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i }).click();
-  await flow.getByLabel("Client's deadline").fill("2027-03-15");
+  await flow.getByLabel("Client's deadline").fill("2035-03-15");
   await flow.getByRole("button", { name: /paste/i }).first().click();
   const text = `${E2E_PREFIX} first-screen brief: a five-page site for a florist.`;
   await flow.getByRole("textbox").first().fill(text);
@@ -676,7 +676,7 @@ test("Esther: save and finish later works on the first screen and reopens it as 
     const reopened = page.getByTestId("esther-flow");
     await expect(reopened.getByRole("textbox").first()).toHaveValue(text);
     await expect(reopened.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i })).toBeChecked();
-    await expect(reopened.getByLabel("Client's deadline")).toHaveValue("2027-03-15");
+    await expect(reopened.getByLabel("Client's deadline")).toHaveValue("2035-03-15");
     await expect(reopened.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i })).toBeChecked();
   } finally {
     for (const id of ids) {
@@ -690,7 +690,7 @@ test("Esther: save and finish later works on the first screen and reopens it as 
 
 for (const c of [
   { name: "is used and not asked again", doc: sourced(null), asked: false },
-  { name: "is asked about when the document gives another date", doc: sourced("2027-04-01", "document", "live by April 1"), asked: true },
+  { name: "is asked about when the document gives another date", doc: sourced("2035-04-01", "document", "live by April 1"), asked: true },
 ]) {
   test(`Esther: a deadline typed on the first screen ${c.name}`, async ({ page }) => {
     await mockEsther(page);
@@ -710,9 +710,38 @@ for (const c of [
     await expect(deadline).toHaveCount(1);
     await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
     await expect(deadline).toHaveCount(1);
-    await deadline.fill("2027-03-15");
-    await flow.getByRole("button", { name: /let esther read it/i }).click();
+    // A past day is refused, typed or picked; today is the first one offered.
+    const read = flow.getByRole("button", { name: /let esther read it/i });
+    await expect(read).toBeEnabled();
+    await deadline.fill("2020-01-15");
+    await expect(flow.getByTestId("deadline-past")).toBeVisible();
+    await expect(read).toBeDisabled();
+    await expect(deadline).toHaveAttribute("min", /^\d{4}-\d{2}-\d{2}$/);
+    await deadline.fill((await deadline.getAttribute("min"))!);
+    await expect(flow.getByTestId("deadline-past")).toHaveCount(0);
+    await expect(read).toBeEnabled();
+    await deadline.fill("2035-03-15");
+    await read.click();
     // name, client, start, review, blackout, regulated, goal, Q1 (+ the deadline when they disagree)
     await expect(flow.getByText(`I have ${c.asked ? 9 : 8} quick questions`)).toBeVisible({ timeout: 15_000 });
   });
 }
+
+test("Esther: a deadline in the document that has passed is asked again", async ({ page }) => {
+  await mockEsther(page);
+  await page.route("**/api/esther/scan", (r) =>
+    r.fulfill({
+      json: { scan: { ...SCAN, hard_deadline: sourced("2020-01-15", "document", "live by January 15") }, fileName: "Pasted scope" },
+    }),
+  );
+  await page.goto("/proposals");
+  await waitForApp(page);
+  await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+  await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+  const flow = page.getByTestId("esther-flow");
+  await flow.getByRole("button", { name: /paste/i }).first().click();
+  await flow.getByRole("textbox").first().fill("Sunrise Bakery wants a new WordPress site with cake orders online.");
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
+  await flow.getByRole("button", { name: /let esther read it/i }).click();
+  await expect(flow.getByText("I have 9 quick questions")).toBeVisible({ timeout: 15_000 });
+});

@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DeadlineInput } from "@/components/features/proposals/DeadlineInput";
 import { STRATEGY_OPTIONS } from "@/components/features/proposals/SchedulePlanCard";
 import { formatAmount, lineAmount, quotePricing, quoteIsFrozen } from "@/lib/constants/proposal-estimator";
 import { scheduleInputsOf } from "@/lib/discovery/schedule-inputs";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/estimator/constraints";
 import type { HourlyRate } from "@/lib/pricing/hourly-rates";
 import { cn } from "@/lib/utils";
+import { todayIso } from "@/lib/utils/relative-dates";
 import { useAuthStore } from "@/store/auth-store";
 import { forecastFinish, useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import type {
@@ -73,7 +75,7 @@ export const EMPTY_CONSTRAINT: ConstraintDraft = {
   strategy: null,
 };
 
-export const constraintMissing = (d: ConstraintDraft) => constraintAnswersMissing(d);
+export const constraintMissing = (d: ConstraintDraft) => constraintAnswersMissing(d, todayIso());
 
 function Choice({
   on,
@@ -209,13 +211,12 @@ export function ConstraintFields({
           <label htmlFor={`${idPrefix}-deadline`} className="font-medium">
             {"Client's deadline"}
           </label>
-          <Input
+          <DeadlineInput
             id={`${idPrefix}-deadline`}
-            type="date"
             className="h-8 w-44"
             value={value.deadline}
             disabled={disabled}
-            onChange={(e) => set({ deadline: e.target.value })}
+            onChange={(deadline) => set({ deadline })}
           />
         </div>
       ) : null}
@@ -333,7 +334,7 @@ export function ProjectConstraintCard({ quote, help }: { quote: ClientQuote; hel
   const updateProposal = useProposalEstimatorStore((s) => s.updateProposal);
   const frozen = quoteIsFrozen(quote);
   const draft = draftOf(quote);
-  const missing = draft.constraints ? constraintAnswersMissing(draft) : [];
+  const missing = draft.constraints ? constraintAnswersMissing(draft, frozen ? "" : todayIso()) : [];
 
   const save = (next: ConstraintDraft) => {
     // Unticking everything isn't saved: an estimate keeps an answer (None is a box).

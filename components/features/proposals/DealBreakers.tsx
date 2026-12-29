@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { DeadlineInput } from "@/components/features/proposals/DeadlineInput";
 import {
   DEAL_BREAKER_INFO,
   DEAL_BREAKER_KEYS,
@@ -79,13 +80,12 @@ export function DealBreakersFields({
             {on(k) ? (
               <div className="flex flex-col gap-2 pl-7">
                 {k === "deadline" && deadline ? (
-                  <Input
-                    type="date"
+                  <DeadlineInput
                     aria-label="Client's deadline"
                     className="h-8 w-44"
                     value={deadline.value}
                     disabled={disabled}
-                    onChange={(e) => deadline.onChange(e.target.value)}
+                    onChange={deadline.onChange}
                   />
                 ) : null}
                 {k === "budget" ? (

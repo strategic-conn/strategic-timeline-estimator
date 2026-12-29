@@ -251,6 +251,11 @@ test.describe("rules (pure)", () => {
     expect(constraintAnswersMissing(base)).toEqual(["the project's constraints"]);
     expect(constraintAnswersMissing({ ...base, constraints: ["time"] })).toEqual(["the client's deadline"]);
     expect(constraintAnswersMissing({ ...base, constraints: ["time"], deadline: "2027-03-01" })).toEqual([]);
+    // Today is fine, yesterday isn't.
+    expect(constraintAnswersMissing({ ...base, constraints: ["time"], deadline: "2027-03-01" }, "2027-03-01")).toEqual([]);
+    expect(constraintAnswersMissing({ ...base, constraints: ["time"], deadline: "2027-02-28" }, "2027-03-01")).toEqual([
+      "a deadline that hasn't passed",
+    ]);
     expect(constraintAnswersMissing({ ...base, constraints: ["cost"], budget: 0 })).toEqual(["the client's budget"]);
     expect(constraintAnswersMissing({ ...base, constraints: ["scope"], requirementsComplete: false })).toEqual([]);
     expect(constraintAnswersMissing({ ...base, constraints: [] })).toEqual(["Best-fit or Fastest"]);
@@ -331,7 +336,11 @@ test.describe("live", () => {
     await dialog.getByRole("checkbox", { name: /^cost/i }).click();
     await expect(dialog.getByText(/still needed:.*deadline.*budget.*requirements/i)).toBeVisible();
     await expect(create).toBeDisabled();
-    await dialog.getByLabel("Client's deadline").fill("2027-06-30");
+    await dialog.getByLabel("Client's deadline").fill("2020-01-15");
+    await expect(dialog.getByTestId("deadline-past")).toBeVisible();
+    await expect(dialog.getByTestId("constraint-missing")).toContainText("a deadline that hasn't passed");
+    await expect(dialog.getByRole("button", { name: /create and open/i })).toBeDisabled();
+    await dialog.getByLabel("Client's deadline").fill("2035-06-29");
     await dialog.getByLabel("Client's budget").fill("50000");
     await dialog.getByRole("radio", { name: /^yes$/i }).click();
     await expect(create).toBeEnabled();
@@ -343,7 +352,7 @@ test.describe("live", () => {
     expect(r.context.requirements_complete).toBe(true);
     expect(r.context.deal_breakers?.picked).toEqual(expect.arrayContaining(["deadline", "budget"]));
     expect(r.context.deal_breakers?.budget_cap).toBe(50000);
-    expect(r.schedule_plan.hard_deadline).toBe("2027-06-30");
+    expect(r.schedule_plan.hard_deadline).toBe("2035-06-29");
     expect(r.schedule_plan.strategy).toBe("efficient");
 
     await page.getByRole("tab", { name: /^setup/i }).click();

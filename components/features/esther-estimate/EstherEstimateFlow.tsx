@@ -33,6 +33,7 @@ import {
   type ScanResult,
 } from "@/lib/esther/estimate/types";
 import { cn } from "@/lib/utils";
+import { isPastDay } from "@/lib/utils/relative-dates";
 import { EstherFace } from "@/components/features/esther-estimate/EstherFace";
 import { useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import { useAuthStore } from "@/store/auth-store";
@@ -169,12 +170,11 @@ export function EstherEstimateFlow({
   };
   // The deadline typed here: used as is, so she doesn't ask for it again (unless
   // the document gives another date). Optional: left blank, she looks for it in
-  // the document and asks. Half-typed years ("0002-…") don't count.
+  // the document and asks. Half-typed years ("0002-…") and past days don't count, and hold the read back.
+  const typedDeadline =
+    hasTime(constraint.constraints) || dealBreakers.picked.includes("deadline") ? constraint.deadline : "";
   const givenDeadline =
-    (hasTime(constraint.constraints) || dealBreakers.picked.includes("deadline")) &&
-    /^20\d{2}-\d{2}-\d{2}$/.test(constraint.deadline)
-      ? constraint.deadline
-      : "";
+    /^20\d{2}-\d{2}-\d{2}$/.test(typedDeadline) && !isPastDay(typedDeadline) ? typedDeadline : "";
   // Deadline + budget are checked elsewhere (optional here; the deal-breaker's amount).
   const constraintGaps = constraintAnswersMissing({ ...constraint, deadline: "0000-00-00", budget: 1 });
   const scopeBlocked = hasScope(constraint.constraints) && constraint.requirementsComplete !== true;
@@ -270,7 +270,9 @@ export function EstherEstimateFlow({
       (k === "other" && !dealBreakers.other?.trim()),
   );
   const canRead =
-    (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete && constraintGaps.length === 0;
+    (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete &&
+    constraintGaps.length === 0 &&
+    typedDeadline === givenDeadline;
 
   const read = async () => {
     const ctl = new AbortController();
@@ -609,7 +611,7 @@ export function EstherEstimateFlow({
                 {constraintGaps.length ? (
                   <p className="text-xs text-muted-foreground">{`Still needed: ${constraintGaps.join(", ")}.`}</p>
                 ) : hasTime(constraint.constraints) ? (
-                  <DeadlineHint given={Boolean(givenDeadline)} />
+                  <DeadlineHint given={Boolean(typedDeadline)} />
                 ) : null}
               </fieldset>
               <fieldset className="flex flex-col gap-2 rounded-xl border border-border/70 p-3">
@@ -634,7 +636,7 @@ export function EstherEstimateFlow({
                 {dealIncomplete ? (
                   <p className="text-xs text-destructive">Fill in the amount or list for each one you ticked.</p>
                 ) : dealBreakers.picked.includes("deadline") && !hasTime(constraint.constraints) ? (
-                  <DeadlineHint given={Boolean(givenDeadline)} />
+                  <DeadlineHint given={Boolean(typedDeadline)} />
                 ) : null}
               </fieldset>
               <p className="text-xs text-muted-foreground">

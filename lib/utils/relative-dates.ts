@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 
 /**
  * Whole calendar days from `now` until `iso` — negative when it's already past.
@@ -38,6 +38,16 @@ export function isOverdue(
   now: number | Date,
 ): boolean {
   return Boolean(iso) && daysUntil(iso as string, now) < 0;
+}
+
+/** Today as a DATE column writes it, in the person's own time zone. */
+export function todayIso(now: number | Date = new Date()): string {
+  return format(now, "yyyy-MM-dd");
+}
+
+/** A `yyyy-MM-dd` day before today. Today itself is not past; blank isn't either. */
+export function isPastDay(iso: string | null | undefined, today: string = todayIso()): boolean {
+  return Boolean(iso) && (iso as string) < today;
 }
 
 /** A due date as people say it: Today, Tomorrow, Yesterday, "3 days ago", "Fri". */

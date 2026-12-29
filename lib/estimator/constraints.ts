@@ -278,17 +278,18 @@ export function needsClientApproval(kind: Exclude<AlternativeKind, "level1">, l:
 
 // ── Asking ──────────────────────────────────────────────────────────────────
 
-/** What the New-estimate dialog / Esther's first screen still needs. */
+/** What the New-estimate dialog / Esther's first screen still needs. `today` (yyyy-MM-dd): a deadline before it is refused. */
 export function constraintAnswersMissing(a: {
   constraints: readonly ConstraintKey[] | null;
   deadline: string;
   budget: number | null;
   requirementsComplete: boolean | null;
   strategy: ScheduleStrategy | null;
-}): string[] {
+}, today = ""): string[] {
   if (!a.constraints) return ["the project's constraints"];
   const out: string[] = [];
   if (hasTime(a.constraints) && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) out.push("the client's deadline");
+  else if (hasTime(a.constraints) && a.deadline < today) out.push("a deadline that hasn't passed");
   if (hasCost(a.constraints) && !(a.budget && a.budget > 0)) out.push("the client's budget");
   if (hasScope(a.constraints) && a.requirementsComplete === null) out.push("whether you have all the requirements");
   if (!a.constraints.length && !a.strategy) out.push("Best-fit or Fastest");
