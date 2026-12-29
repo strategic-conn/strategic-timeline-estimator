@@ -33,6 +33,26 @@ async function quote(label: string, extra: Record<string, unknown>): Promise<str
 }
 const row = async (id: string) =>
   (await (await fetch(`${url}/rest/v1/proposals?id=eq.${id}&select=status,schedule_plan`, { headers: h })).json())[0];
+/** An accepted developer review (0056), by the suite's own bot, so nobody is notified. */
+async function acceptDevReview(id: string) {
+  const email = e.E2E_EMAIL || process.env.E2E_EMAIL || "";
+  const [bot] = await (
+    await fetch(`${url}/rest/v1/profiles?email=eq.${encodeURIComponent(email)}&select=id`, { headers: h })
+  ).json();
+  expect(bot?.id, "the e2e bot's profile").toBeTruthy();
+  const res = await fetch(`${url}/rest/v1/estimate_reviews`, {
+    method: "POST",
+    headers: h,
+    body: JSON.stringify({
+      proposal_id: id,
+      reviewer_id: bot.id,
+      discipline: "dev",
+      status: "accepted",
+      accepted_at: new Date().toISOString(),
+    }),
+  });
+  expect(res.ok, await res.clone().text()).toBe(true);
+}
 const drop = (id: string) => fetch(`${url}/rest/v1/proposals?id=eq.${id}`, { method: "DELETE", headers: h });
 
 test.beforeEach(({}, info) => {
@@ -58,6 +78,15 @@ test("the plan is picked on Adjust, shown on the timeline, and frozen with its l
     await page.getByRole("tab", { name: /^review/i }).click();
     await page.getByRole("tab", { name: /^timeline/i }).click();
     await expect(page.getByText("Planned with Fastest (set on the Adjust tab).")).toBeVisible();
+
+    // Development work needs an accepted developer review before approval.
+    await page.locator('[data-tour="estimate.status"]').click();
+    await page.getByRole("option", { name: "Approved" }).click();
+    await expect(page.getByText("Needs a team review first")).toBeVisible();
+    expect((await row(id)).status).toBe("draft");
+    await acceptDevReview(id);
+    await page.reload();
+    await waitForApp(page);
 
     // Approve by hand → the launch date is snapshotted in the same write.
     await page.locator('[data-tour="estimate.status"]').click();
