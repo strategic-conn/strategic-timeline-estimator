@@ -8,6 +8,8 @@ import { format, parseISO } from "date-fns";
 import { EstherEstimateFlow } from "@/components/features/esther-estimate/EstherEstimateFlow";
 import { EstherFace } from "@/components/features/esther-estimate/EstherFace";
 import { MissingAnswersDialog } from "@/components/features/proposals/MissingAnswersDialog";
+import { RiskReviewDialog } from "@/components/features/proposals/RiskReview";
+import { guidedPreRunReview } from "@/lib/estimator/pre-run-review";
 import { clearUnresolved, missingRequired } from "@/lib/discovery/unresolved";
 import {
   ArrowLeft,
@@ -147,6 +149,18 @@ import { withQuoteAnswers } from "@/lib/discovery/context-inputs";
 import { isCustomLine, needsDevConfirm, sendBlockers } from "@/lib/estimator/send-checks";
 import { BeforeYouSendCard } from "@/components/features/proposals/BeforeYouSendCard";
 import { DealBreakersCard } from "@/components/features/proposals/DealBreakers";
+import {
+  ConstraintCheckCard,
+  ProjectConstraintCard,
+  ScopeGateCard,
+} from "@/components/features/proposals/ProjectConstraint";
+import {
+  budgetOf,
+  constraintsOf,
+  lockedDealBreakers,
+  requirementsUnclearLocked,
+  scopeGateBlocks,
+} from "@/lib/estimator/constraints";
 import { dealBreakerStatus } from "@/lib/estimator/deal-breakers";
 import {
   csvFilename,
@@ -566,6 +580,19 @@ export function ProposalEditorClient({
   const dealBroken = quote && !quoteIsFrozen(quote) ? dealStatus.filter((s) => s.ok === false) : [];
   // Everything that stops Send to Zoho: deal-breakers, unstaffed tasks, blank required answers.
   const blockers = quote ? sendBlockers(quote, dealBroken, schedulePreview?.tasks ?? null) : [];
+  // Project constraints (2026-12-21). Scope fixed: nothing is estimated until
+  // every requirement is in. A fixed deadline / budget the estimate misses is
+  // a broken (locked) deal-breaker; Review → Project constraints explains it
+  // and offers the alternatives. Nothing is changed automatically.
+  const scopeGated = quote ? scopeGateBlocks(quote) && !quoteIsFrozen(quote) : false;
+  const constraintLocked = quote ? lockedDealBreakers(constraintsOf(quote)) : [];
+  const goResolveConstraints = () => {
+    setTab("review");
+    window.setTimeout(
+      () => document.querySelector('[data-testid="constraint-check"]')?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      120,
+    );
+  };
   // The plan's phase dates, for the Gantt — only when a people plan exists
   // (Manual has none, and its phases are the timeline's own anyway).
   const plannedPhases = schedulePreview?.plan ? schedulePreview.sprints : null;
@@ -673,10 +700,27 @@ export function ProposalEditorClient({
   const userName = useAuthStore((s) => s.user.name);
   const [estherResume, setEstherResume] = React.useState(false);
   const requestGenerateLines = () => {
+    if (scopeGated) {
+      toast.error("Gather every requirement first", {
+        description: "Scope is this project's constraint, so it can't be estimated until you have all the requirements. Answer Yes on Setup once you do.",
+        action: { label: "Go to Setup", onClick: () => setTab("setup") },
+      });
+      return;
+    }
     const missing = quote?.discovery ? missingRequired(quote.discovery) : [];
     if (missing.length) setMissingIds(missing.map((q) => q.id));
+    else if (quote?.discovery) setRiskReviewOpen(true);
     else continueGenerate();
   };
+  // Risks & assumptions are confirmed before every Generate (pre-run review).
+  const [riskReviewOpen, setRiskReviewOpen] = React.useState(false);
+  const riskReview =
+    quote?.discovery && riskReviewOpen
+      ? guidedPreRunReview(quote.discovery, scopeResult?.risk.flags ?? [], constraintsOf(quote), {
+          deadline: quote.schedule_plan?.hard_deadline ?? null,
+          budget: budgetOf(quote),
+        })
+      : null;
 
   const handlePrint = () => {
     window.print();
@@ -1038,7 +1082,7 @@ export function ProposalEditorClient({
             <div className="min-w-0 flex-1">
               <p className="font-medium">Esther is waiting for your answers</p>
               <p className="text-sm text-muted-foreground">
-                {`Saved ${format(parseISO(quote.context.esther_pending.saved_at), "MMM d")}. Pick up the questions where you left off; you'll drop the client's file again before she drafts.`}
+                {`Saved ${format(parseISO(quote.context.esther_pending.saved_at), "MMM d")}. Continue picks up exactly where you left off${quote.context.esther_pending.file_path || quote.context.esther_pending.pasted ? ", with the client's document" : "; you'll drop the client's file again before she drafts"}.`}
               </p>
             </div>
             <Button className="gap-1.5" onClick={() => setEstherResume(true)}>
@@ -1066,6 +1110,23 @@ export function ProposalEditorClient({
             onClose={() => setMissingIds(null)}
             onContinue={() => {
               setMissingIds(null);
+              setRiskReviewOpen(true);
+            }}
+          />
+        ) : null}
+        {quote.discovery && riskReview ? (
+          <RiskReviewDialog
+            open={riskReviewOpen}
+            review={riskReview}
+            onClose={() => setRiskReviewOpen(false)}
+            onConfirm={() => {
+              setRiskReviewOpen(false);
+              // The log: who confirmed, when, and the list they saw.
+              setDiscovery(quote.id, {
+                ...quote.discovery!,
+                review_ack: { ...riskReview, by: userName || "Someone", at: new Date().toISOString() },
+                updated_at: new Date().toISOString(),
+              });
               continueGenerate();
             }}
           />
@@ -1463,6 +1524,12 @@ export function ProposalEditorClient({
               </CardContent>
             </Card>
 
+            {/* Only on estimates made with the question (new ones): existing
+                estimates are left exactly as they were. */}
+            {constraintsOf(quote) ? (
+              <ProjectConstraintCard quote={quote} help={<EstimatorHelp section="projectConstraint" />} />
+            ) : null}
+
             <DealBreakersCard
               quote={quote}
               statuses={dealStatus}
@@ -1669,6 +1736,10 @@ export function ProposalEditorClient({
             className="flex flex-col gap-4"
             {...tourAnchor("estimate.lines")}
           >
+            {scopeGated ? (
+              <ScopeGateCard quote={quote} onSetup={() => setTab("setup")} />
+            ) : (
+            <>
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div className="pr-10 sm:pr-0">
                 <h2 className="text-base font-semibold">Line items</h2>
@@ -1751,7 +1822,7 @@ export function ProposalEditorClient({
                   type="button"
                   size="sm"
                   className="gap-1.5"
-                  onClick={handleGenerateLines}
+                  onClick={requestGenerateLines}
                 >
                   <Wand2 className="size-3.5" aria-hidden />
                   Generate from scope
@@ -1866,6 +1937,8 @@ export function ProposalEditorClient({
                 <span className="max-sm:hidden">Adjust add-ons</span>
               </Button>
             </div>
+            </>
+            )}
           </TabsContent>
 
           {/* ---- ADJUST ---- */}
@@ -1887,6 +1960,13 @@ export function ProposalEditorClient({
                 <Checkbox
                   id="requirements-unclear"
                   checked={quote.requirements_unclear}
+                  // Scope + "we have all the requirements" can't also be "not pinned down".
+                  disabled={requirementsUnclearLocked(quote)}
+                  title={
+                    requirementsUnclearLocked(quote)
+                      ? "Off: the client's scope is fixed and you have all the requirements"
+                      : undefined
+                  }
                   onCheckedChange={(v) =>
                     updateProposal(quote.id, {
                       requirements_unclear: v === true,
@@ -2058,7 +2138,9 @@ export function ProposalEditorClient({
                         blockers.length === 1 ? "Can't send to Zoho yet" : `Can't send to Zoho yet: ${blockers.length} things to fix`,
                         {
                           description: blockers.map((b) => b.title).join(" · "),
-                          action: { label: first.fixLabel, onClick: () => setTab(first.fix) },
+                          action: blockers.some((b) => constraintLocked.some((k) => b.key === `deal-${k}`))
+                            ? { label: "See alternatives", onClick: goResolveConstraints }
+                            : { label: first.fixLabel, onClick: () => setTab(first.fix) },
                         },
                       );
                       return;
@@ -2115,9 +2197,11 @@ export function ProposalEditorClient({
               </div>
             ) : null}
             <EstimateReviewCard quote={quote} api={reviewApi} frozen={quoteIsFrozen(quote)} />
+            <ConstraintCheckCard quote={quote} launch={plannedFinish} rates={editorRates} />
             <BeforeYouSendCard
               quote={quote}
               blockers={blockers}
+              onResolve={goResolveConstraints}
               onFix={(where) => {
                 if (where === "setup" || where === "guided") setTab(where);
                 else if (where === "review") {

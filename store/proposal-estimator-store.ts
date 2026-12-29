@@ -27,6 +27,7 @@ import {
   resultFromQuote,
 } from "@/lib/discovery/from-line-items";
 import { scheduleInputsOf } from "@/lib/discovery/schedule-inputs";
+import { constraintStrategy, constraintsOf, dealBreakersFor, timeFallback } from "@/lib/estimator/constraints";
 import { withQuoteAnswers } from "@/lib/discovery/context-inputs";
 import { batchNotifications } from "@/lib/activity/workspace-push";
 import {
@@ -65,6 +66,7 @@ import {
 } from "@/lib/sync/estimate-project-sync";
 import type { DiscoveryProject, PhaseId } from "@/types/discovery.types";
 import { createClient } from "@/lib/supabase/client";
+import { removeEstherDocument } from "@/lib/esther/estimate/documents";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { parseSupabaseError } from "@/lib/supabase/parse-error";
 import { useAuthStore } from "@/store/auth-store";
@@ -98,6 +100,7 @@ import type {
   ProposalContext,
   ProposalSchedulePlan,
   ProposalZohoLink,
+  ConstraintKey,
   ScheduleStrategy,
 } from "@/types/proposal.types";
 
@@ -528,12 +531,39 @@ function toPreview(
   };
 }
 
-/** The estimate's chosen plan; never chosen = Best-fit (the old dialog's default). */
-export function strategyOf(quote: Pick<ClientQuote, "schedule_plan">): ScheduleStrategy {
+/**
+ * The estimate's plan. The project constraints decide it (Time alone →
+ * Fastest; any other combination → Best-fit, switching to Fastest only when
+ * Best-fit would miss a fixed deadline); with None, or no constraints, it is
+ * the coordinator's pick, and never picked = Best-fit. Once approved it is
+ * what was stored at approval — the plan the price was agreed with.
+ */
+export function strategyOf(
+  quote: Pick<ClientQuote, "schedule_plan"> & Partial<Pick<ClientQuote, "context" | "status" | "pbs">>,
+): ScheduleStrategy {
   // ponytail: Manual is PARKED (2026-11-07) — a saved "none" plans as Best-fit.
   // To bring it back: return the stored value again and restore its button.
   const s = quote.schedule_plan?.strategy;
-  return !s || s === "none" ? "efficient" : s;
+  const stored: ScheduleStrategy = !s || s === "none" ? "efficient" : s;
+  if (quoteIsFrozen(quote)) return stored;
+  const c = constraintsOf({ context: quote.context ?? null });
+  if (timeFallback(c) && "line_items" in quote) return fallbackStrategy(quote as ClientQuote);
+  return constraintStrategy(c) ?? stored;
+}
+
+/** Time with Scope and/or Cost: Best-fit keeps the best people unless its launch misses the deadline. */
+const allStrategyCache = new WeakMap<ClientQuote, ScheduleStrategy>();
+function fallbackStrategy(quote: ClientQuote): ScheduleStrategy {
+  const hit = allStrategyCache.get(quote);
+  if (hit) return hit;
+  const deadline = scheduleInputsOf(quote).hardDeadline;
+  let out: ScheduleStrategy = "efficient";
+  if (deadline) {
+    const finish = previewFinish(forecastOf(quote, "efficient"));
+    if (finish && finish > deadline) out = "quick";
+  }
+  allStrategyCache.set(quote, out);
+  return out;
 }
 
 /** Launch date of a preview: the last task, else the last phase (Manual has no task dates). */
@@ -544,9 +574,17 @@ export function previewFinish(p: SchedulePreview): string | null {
   return end;
 }
 
+/**
+ * The launch date of a what-if version of a quote (an alternative to a
+ * constraint conflict: lines lowered, lines moved to a phase 2) with its own
+ * plan. Writes nothing.
+ */
+export function forecastFinish(quote: ClientQuote): string | null {
+  return previewFinish(forecastOf(quote));
+}
+
 /** What Start project would build today with the estimate's own plan. Writes nothing. */
-function forecastOf(quote: ClientQuote): SchedulePreview {
-  const strategy = strategyOf(quote);
+function forecastOf(quote: ClientQuote, strategy: ScheduleStrategy = strategyOf(quote)): SchedulePreview {
   const planned =
     strategy !== "none" && quote.line_items.some((li) => li.title.trim());
   const scaffold = phaseScaffold(quote, { buffered: !planned });
@@ -1049,6 +1087,15 @@ export type CreateQuoteInput = {
   discovery?: DiscoveryProject | null;
   /** Set when the quote is imported from a Zoho CRM Deal. */
   zoho?: ProposalZohoLink | null;
+  /** The New-estimate dialog's project constraints and what they asked for. */
+  constraint?: {
+    keys: ConstraintKey[];
+    deadline?: string;
+    budget?: number | null;
+    requirements_complete?: boolean | null;
+    /** "None": the coordinator's pick. */
+    strategy?: ScheduleStrategy | null;
+  };
 };
 
 /** A fully-formed quote draft (e.g. from Esther) imported in one shot, tiers preserved. */
@@ -1348,6 +1395,18 @@ export const useProposalEstimatorStore = create<ProposalEstimatorState>()(
           created_at: now,
           updated_at: now,
         };
+        const c = input.constraint;
+        if (c) {
+          quote.context = {
+            constraints: c.keys,
+            requirements_complete: c.requirements_complete ?? null,
+            deal_breakers: dealBreakersFor(null, c.keys, c.budget ?? null),
+          };
+          quote.schedule_plan = {
+            strategy: constraintStrategy(c.keys) ?? c.strategy ?? "efficient",
+            ...(c.deadline ? { hard_deadline: c.deadline } : {}),
+          };
+        }
         set((s) => ({ proposals: [quote, ...s.proposals] }));
 
         if (isSupabaseConfigured) {
@@ -1375,6 +1434,9 @@ export const useProposalEstimatorStore = create<ProposalEstimatorState>()(
               requirements_unclear: quote.requirements_unclear,
               discovery: (quote.discovery ?? null) as unknown as Json,
               zoho: (quote.zoho ?? null) as unknown as Json,
+              // Only when the dialog set them; otherwise the column defaults.
+              ...(quote.context ? { context: quote.context as unknown as Json } : {}),
+              ...(quote.schedule_plan ? { schedule_plan: quote.schedule_plan as unknown as Json } : {}),
             });
             if (error) {
               set((s) => ({
@@ -2414,6 +2476,8 @@ export const useProposalEstimatorStore = create<ProposalEstimatorState>()(
 
       deleteProposal: (id) => {
         const before = structuredClone(get().proposals);
+        // A waiting Esther estimate keeps the client's file privately: it goes too.
+        const storedFile = before.find((p) => p.id === id)?.context?.esther_pending?.file_path;
         set((s) => ({ proposals: s.proposals.filter((p) => p.id !== id) }));
 
         if (isSupabaseConfigured) {
@@ -2428,6 +2492,8 @@ export const useProposalEstimatorStore = create<ProposalEstimatorState>()(
               toast.error("Couldn't delete quote", {
                 description: parseSupabaseError(error),
               });
+            } else if (storedFile) {
+              await removeEstherDocument(storedFile);
             }
           })();
         }

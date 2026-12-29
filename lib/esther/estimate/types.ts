@@ -50,6 +50,14 @@ export const ACCEPTED_LABEL = "Esther reads PDF, Word (.docx), Excel (.xlsx), CS
 // most 16 nullable fields per schema, and every value here already is one.
 const sourced = <T extends z.ZodTypeAny>(value: T) =>
   z.object({ value, source: z.enum(SOURCES), quote: z.string() });
+/**
+ * No quote: the value IS the client's words (a web address, blackout notes).
+ * Also keeps the scan under the API's grammar size limit — with a quote on
+ * these two, every scan was refused with "The compiled grammar is too large"
+ * (found 2026-12-28). `e2e/esther-estimate.spec.ts` checks the size budget.
+ */
+const sourcedPlain = <T extends z.ZodTypeAny>(value: T) =>
+  z.object({ value, source: z.enum(SOURCES) });
 
 export const scanResultSchema = z.object({
   project_title: z.string(),
@@ -58,14 +66,14 @@ export const scanResultSchema = z.object({
   platform: sourced(z.enum(ESTHER_PLATFORMS).nullable()),
   primary_goal: sourced(z.enum(ESTHER_GOALS).nullable()),
   starting_point: sourced(z.enum(STARTING_POINTS).nullable()),
-  current_url: sourced(z.string().nullable()),
+  current_url: sourcedPlain(z.string().nullable()),
   regulated_industry: sourced(z.boolean().nullable()),
   regulated_type: sourced(z.enum(ESTHER_REGULATED).nullable()),
   start_date: sourced(z.string().nullable()),
   hard_deadline: sourced(z.string().nullable()),
   review_days: sourced(z.number().nullable()),
   blackout: sourced(z.boolean().nullable()),
-  blackout_notes: sourced(z.string().nullable()),
+  blackout_notes: sourcedPlain(z.string().nullable()),
   requirements: z
     .array(z.object({ id: z.string(), area: z.string(), text: z.string(), quote: z.string() })),
   questions: z.array(
@@ -131,6 +139,19 @@ export const confirmedAnswersSchema = z.object({
   extra: z.record(z.string(), z.string().max(1000)),
   /** Her questions the coordinator skipped after confirming they change nothing. */
   skipped: z.array(z.string().max(40)).max(20).optional(),
+  /**
+   * The project constraints (Esther's first screen, required for new drafts):
+   * any of Time / Scope / Cost, [] = None. Optional so an older saved
+   * "finish later" still parses.
+   */
+  constraint: z
+    .object({
+      keys: z.array(z.enum(["time", "scope", "cost"])).max(3),
+      requirements_complete: z.boolean().nullable(),
+      strategy: z.enum(["efficient", "quick", "none"]).nullable(),
+    })
+    .nullable()
+    .optional(),
   /** Ticked on Esther's first screen — saved on the estimate as Setup's deal-breakers. */
   deal_breakers: z
     .object({
@@ -159,6 +180,8 @@ export interface EstherDraftMeta {
   references_used?: number;
   /** Her questions skipped as "won't change the hours or dates" — the log (revision 3). */
   skipped?: { question: string; by: string; at: string }[];
+  /** "I've reviewed these risks and assumptions", ticked before she drafted: who, when, what was shown. */
+  review_ack?: { by: string; at: string; assumptions: string[]; risks: string[] };
 }
 
 /** The errors the routes return, so the UI can say something useful for each. */

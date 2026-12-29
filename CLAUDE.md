@@ -209,6 +209,7 @@ supabase/               # migrations/ 0001 schema · 0002 rls · 0003–0009 men
                         #   0054 proposals.context (Setup's goal / starting point / regulated industry)
                         #   0055 esther_references (uploaded past estimates; admin writes, manager reads)
                         #   0056 estimate_reviews (dev / creative review of an estimate's hours)
+                        #   0057 esther-documents Storage bucket (client file kept while an Esther estimate waits)
                         #   + README - `npm run db:push`
 project-csv/            # Project_Pricing_Workbook_v3.xlsx — source for the catalog + hourly rates
                         #   (the older "tasks and integration.xlsx" is superseded)
@@ -595,12 +596,21 @@ blank required number counted as 0 (no pages = no page hours), so:
    `ConfirmedAnswers.skipped` (the prompt says add no work for them) and are
    logged on `context.esther.skipped`.
  - **Save draft** (editor header) only reassures: every change already saves
-   as it's made. **Esther's "Save and finish later"** (her questions'
-   footer) saves her reading + the answers on a placeholder estimate
-   (`context.esther_pending`, no lines; "Waiting for your answers" on the
-   list). Its editor shows **Continue with Esther**, which reopens the
-   questions; before drafting she asks for the client's file again (never
-   stored), and the placeholder is replaced by the drafted estimate.
+   as it's made. **Esther's "Save and finish later"** (on her first screen
+   AND in her questions' footer, live mode only, 2026-12-28) saves a
+   placeholder estimate (`context.esther_pending`, no lines; "Waiting for
+   your answers" on the list) holding everything on screen: the step
+   (`step` drop / details) and the exact question (`at`), her reading
+   (`scan`, null before she has read), the answers (`draft`), the
+   constraints, deal-breakers, note and pasted text. **The client's file is
+   kept too** — in the private Storage bucket `esther-documents` (migration
+   **0057**, admin + manager only, `lib/esther/estimate/documents.ts`),
+   path in `file_path` — and deleted once Esther drafts or the placeholder
+   is deleted. Its editor shows **Continue with Esther**, which reopens the
+   flow exactly where it was, file loaded back; if the file couldn't be
+   kept (0057 not applied, upload failed) the toast says so and she asks for
+   it again before drafting. The placeholder is replaced by the drafted
+   estimate. `e2e/esther-estimate.spec.ts` (both save points + resume).
 
 **Deal-breakers** (2026-12-18, `lib/estimator/deal-breakers.ts`, pure,
 `e2e/deal-breakers.spec.ts`). What the client won't move on, ticked per
@@ -626,6 +636,83 @@ in place) and on Esther's first screen (`DealBreakersFields`, carried in
    conversation ("No fixed deadline" won't do); a ticked budget / list needs
    its amount / text before "Let Esther read it".
  - Plan: `docs/Estimator-Revisions-Plan.html` (item 6; items 1 + 3 next).
+
+**Project constraints** (2026-12-21, revised the same day: NOT exclusive;
+`lib/estimator/constraints.ts`, pure, `e2e/project-constraint.spec.ts`). Tick
+any of **Time** (fixed deadline), **Scope** (fixed requirements), **Cost**
+(fixed budget), or **None** — all 8 combinations. Required in the New-estimate
+dialog and on Esther's first screen; changeable on Setup
+(`ProjectConstraintCard`) until approved. Stored in
+`proposals.context.constraints` (`ConstraintKey[]`, `[]` = None) +
+`requirements_complete` (jsonb, no migration), read ONLY through
+**`constraintsOf`** (also maps the first cut's single `constraint`). No
+constraints = exactly the old behaviour; Zoho-import estimates don't ask it yet.
+
+ - **Who gets each task** (existing rules kept): Time alone → Fastest; any
+   other mix → Best-fit, and with Time in it the planner switches to Fastest
+   only when Best-fit's launch misses the deadline (`timeFallback` →
+   `fallbackStrategy` in `strategyOf`). Who does the work never changes the
+   price, so that switch costs no other constraint. None → the coordinator's
+   pick. The Adjust tab's picker says "Set by the project constraints".
+ - **Inputs drive the deal-breakers** (`dealBreakersFor`): Time ticks + locks
+   **Deadline**, Cost ticks + locks **Budget cap** — one deadline, one budget,
+   one Send to Zoho block. **Scope** asks "all the requirements?": No →
+   Line items is replaced by `ScopeGateCard`, Generate refused, Esther won't
+   draft (no override); Yes locks "Requirements not pinned down" off.
+ - **Conflicts come from the actual estimate** (`checkConstraints(quote,
+   launch)`, launch = `useQuoteSchedule().finish`): Time fails when the plan
+   launches after the deadline, Cost when `quotePricing().grandAmount` (buffer
+   included) exceeds the budget; a missing date / amount is not a conflict.
+   `involved` = what fails + Scope when fixed (it rules out cutting work); two
+   or more = a conflict. So Time + Cost with only the deadline missed is NOT a
+   conflict (cutting work helps both) — in this app price never depends on
+   who does the work, so "meeting the deadline costs more" can't arise.
+ - **Review → Project constraints** (`ConstraintCheckCard`): the reasons with
+   numbers; on a conflict "Which constraint should take priority?" (each
+   involved one, or **Keep all and review alternatives**, stored in
+   `context.constraint_priority`; it changes nothing by itself and only hides
+   the alternatives that would change the protected one, `alternativeAllowed`).
+   Alternatives, each with its what-if price + launch (`forecastFinish`,
+   exported from the store): **Level 1 where the catalog rates the work Level
+   1** (`levelOneCandidates` — never custom lines or catalog-Level-2 work),
+   **Move some work to a phase 2** (picker, lines kept in
+   `context.phase2_lines`, restorable, dependencies on them dropped by
+   `withoutLines`), **new deadline** = the plan's launch, **new budget** = the
+   price rounded up to $100. Nothing is applied until clicked; **a change to a
+   fixed deadline / budget / scope needs the client's approval** (who, how,
+   when, note — `needsClientApproval`), logged in `context.constraint_changes`.
+   The check re-runs on the new figures; Send to Zoho stays blocked until every
+   constraint holds (its toast and Before you send's "See alternatives" lead here).
+ - **The old silent Cost fit is gone** (L2 → L1 lowering is now an
+   alternative the coordinator applies) and so is `NewDeadlineDialog` (the
+   approval dialog covers deadline, budget and scope).
+ - **Esther** asks the same boxes on her first screen (`esther-constraint`);
+   the deadline is asked in her conversation and the budget on the locked
+   Budget cap deal-breaker. `ConfirmedAnswers.constraint = {keys,
+   requirements_complete, strategy}`; `constraintPrompt` tells her what's
+   fixed and to estimate honestly, flagging a likely conflict as an open
+   question rather than shrinking hours; `contextFromAnswers` /
+   `schedulePlanFromAnswers` save it. Scope + No: she reads, Build waits,
+   "Save and finish later" keeps the answer.
+
+**Risks & assumptions before anything is built** (2026-12-21,
+`lib/estimator/pre-run-review.ts`, pure, `e2e/pre-run-review.spec.ts`). The
+order is requirements → scope → constraints → review the risks → build.
+Before **Esther drafts** (her review step, `RiskReviewPanel`) and before
+**Generate line items** (`RiskReviewDialog`, after the missing-answers
+dialog; the "Generate from scope" banner goes through it too) the
+coordinator sees the **assumptions** nobody confirmed (Esther's guesses kept
+as-is, "not sure" answers, no start date; assumed questionnaire answers and
+the "to confirm" assumptions) and the **risks** (skipped questions, few
+requirements, regulated industry, replacing / changing a live site,
+blackouts, the questionnaire's risk flags, what each ticked constraint
+means), and must tick **"I've reviewed these risks and assumptions"**.
+Logged with the list shown: `context.esther.review_ack` /
+`discovery.review_ack` (`{by, at, assumptions, risks}`, jsonb, no
+migration). On Esther the tick belongs to the list (`reviewKey`): change an
+answer and it must be ticked again. **No conflict check before the build,
+decided**: conflicts need hours, so Review → Project constraints handles them
+after.
 
 **Pricing (per line, pricing plan Phase 3):** a line's price is **its effective hours × its own `rate`** — the rate of its **role + level** (`responsible` + `level`, e.g. IT Level 2), **snapshotted onto the line when it is added**. Editing a rate in Settings therefore never reprices an existing quote (plan decision 1); the Adjust tab's **`QuoteRatesCard`** says when today's rates would change the price and offers **"Update to current rates"** behind an old → new preview, writing the same object it rendered (`repriceToCurrentRates` → `applyCurrentRates`, one store write for `line_items` + `addons.rates`). Add-on hours are priced at their role's Level 1 rate (`ADDON_ROLE`: Responsive → IT, Design → Creative, QA → QA Tester, PM → Project Manager), snapshotted as `addons.rates`. The money helpers are **`lineAmount` / `quotePricing` / `formatAmount` / `splitAmount`** (`lib/constants/proposal-estimator.ts`); who-does-what is **`lib/pricing/line-pricing.ts`** — every line is created through **`withPricing`** (catalog row's role → guided phase's role via `PHASE_ROLE` → freehand IT Level 1). Each line is **rounded to whole dollars** and the total is the sum of those, so the PDF/Excel lines always add up to the header. The header shows hours and price only (no "avg $X/h" — removed 2026-11-05 as confusing); the Adjust tab's Hourly rates card breaks the price down by role + level, rate, hours and amount (`rateBreakdown`, `lib/pricing/line-pricing.ts`). The coordinator can change a line's role in its details panel, which snapshots that role's rate **as of now**. **Client documents (PDF, the in-app preview, Excel) show prices only — never a role, level or rate.**
 

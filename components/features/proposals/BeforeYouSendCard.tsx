@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { quoteIsFrozen } from "@/lib/constants/proposal-estimator";
+import { constraintsOf, lockedDealBreakers } from "@/lib/estimator/constraints";
 import { sendChecks, type SendBlocker, type SendCheck } from "@/lib/estimator/send-checks";
 import { cn } from "@/lib/utils";
 import { useProposalEstimatorStore } from "@/store/proposal-estimator-store";
@@ -22,12 +23,19 @@ export function BeforeYouSendCard({
   quote,
   blockers = [],
   onFix,
+  onResolve,
 }: {
   quote: ClientQuote;
   /** What stops Send to Zoho (`sendBlockers`) — listed first, in red. */
   blockers?: SendBlocker[];
   onFix: (where: Exclude<SendCheck["fix"], "add-line"> | "setup") => void;
+  /** A fixed constraint isn't met: open Review → Project constraints (the conflict + alternatives). */
+  onResolve?: () => void;
 }) {
+  // A deal-breaker the project constraints fixed (deadline / budget) is resolved
+  // under Review → Project constraints, not by unticking it.
+  const locked = lockedDealBreakers(constraintsOf(quote));
+  const isLocked = (b: SendBlocker) => locked.some((k) => b.key === `deal-${k}`);
   const addLineItem = useProposalEstimatorStore((s) => s.addLineItem);
   if (quoteIsFrozen(quote) || !quote.line_items.some((li) => li.title.trim())) return null;
   const checks = sendChecks(quote);
@@ -60,16 +68,20 @@ export function BeforeYouSendCard({
             <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-destructive">{d.title}</p>
-              <p className="text-xs text-muted-foreground">{`${d.text} Send to Zoho waits until this is fixed.`}</p>
+              <p className="text-xs text-muted-foreground">
+                {isLocked(d)
+                  ? `${d.text} The client fixed this, so Send to Zoho waits until it's met. See the alternatives under Project constraints.`
+                  : `${d.text} Send to Zoho waits until this is fixed.`}
+              </p>
             </div>
             <Button
               type="button"
               size="sm"
               variant="outline"
               className="h-7 shrink-0 bg-background max-sm:ml-7"
-              onClick={() => onFix(d.fix)}
+              onClick={() => (isLocked(d) && onResolve ? onResolve() : onFix(d.fix))}
             >
-              {d.fixLabel}
+              {isLocked(d) && onResolve ? "See alternatives" : d.fixLabel}
             </Button>
           </li>
         ))}

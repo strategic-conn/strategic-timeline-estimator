@@ -197,6 +197,50 @@ const HELP = {
       </>
     ),
   },
+  projectConstraint: {
+    label: "the project constraints",
+    title: "Project constraints",
+    body: (
+      <>
+        <p>
+          What the client has fixed. Tick every one that applies; they can all
+          hold at once. Changeable here until the estimate is approved.
+        </p>
+        <ul className="list-disc space-y-0.5 pl-4">
+          <li>
+            <strong>Time</strong>: a fixed deadline. The plan&apos;s launch must
+            make it.
+          </li>
+          <li>
+            <strong>Scope</strong>: fixed requirements. Nothing is estimated
+            until you answer Yes to &quot;Do you have all the
+            requirements?&quot;, and no work is dropped without the
+            client&apos;s approval.
+          </li>
+          <li>
+            <strong>Cost</strong>: a fixed budget. The price, risk buffer
+            included, must fit it.
+          </li>
+          <li>
+            <strong>None of these</strong>: you pick Best-fit or Fastest.
+          </li>
+        </ul>
+        <p>
+          Who gets each task: Time alone uses Fastest; any other combination
+          uses Best-fit, switching to Fastest only when Best-fit would miss the
+          deadline.
+        </p>
+        <p>
+          The estimate is checked against each one on the Review tab. Only a
+          real miss is a conflict: it says why, with the numbers, asks which
+          constraint takes priority, and offers alternatives. Nothing changes
+          until you pick one, and changing a fixed deadline, budget or scope
+          needs the client&apos;s approval, which is logged.{" "}<strong>Send to Zoho</strong>{" "}waits until every
+          constraint holds.
+        </p>
+      </>
+    ),
+  },
   dealBreakers: {
     label: "deal-breakers",
     title: "Deal-breakers",

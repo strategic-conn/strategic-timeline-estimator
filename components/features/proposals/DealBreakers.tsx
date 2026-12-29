@@ -15,6 +15,7 @@ import {
   type DealBreakerStatus,
 } from "@/lib/estimator/deal-breakers";
 import { quoteIsFrozen } from "@/lib/constants/proposal-estimator";
+import { constraintsOf, lockedDealBreakers } from "@/lib/estimator/constraints";
 import { cn } from "@/lib/utils";
 import { strategyOf, useProposalEstimatorStore } from "@/store/proposal-estimator-store";
 import { scheduleInputsOf } from "@/lib/discovery/schedule-inputs";
@@ -33,6 +34,7 @@ export function DealBreakersFields({
   statuses = [],
   deadline,
   disabled,
+  locked = [],
 }: {
   value: DealBreakers | null | undefined;
   onChange: (next: DealBreakers) => void;
@@ -40,6 +42,8 @@ export function DealBreakersFields({
   /** Setup: the client's deadline, edited right here. Esther asks for it later. */
   deadline?: { value: string; onChange: (iso: string) => void };
   disabled?: boolean;
+  /** Ticked by the project constraint and not untickable here. */
+  locked?: DealBreakerKey[];
 }) {
   const db = value ?? EMPTY;
   const on = (k: DealBreakerKey) => db.picked.includes(k);
@@ -59,14 +63,17 @@ export function DealBreakersFields({
             <label htmlFor={id} className="flex min-h-6 items-start gap-2.5 text-sm">
               <Checkbox
                 id={id}
-                checked={on(k)}
-                disabled={disabled}
+                checked={on(k) || locked.includes(k)}
+                disabled={disabled || locked.includes(k)}
                 onCheckedChange={(c) => toggle(k, c === true)}
                 className="mt-0.5"
               />
               <span>
                 <span className="font-medium">{DEAL_BREAKER_INFO[k].label}</span>
                 <span className="text-muted-foreground">{` · ${DEAL_BREAKER_INFO[k].hint}`}</span>
+                {locked.includes(k) ? (
+                  <span className="text-muted-foreground">{" (set by the project constraint)"}</span>
+                ) : null}
               </span>
             </label>
             {on(k) ? (
@@ -171,6 +178,7 @@ export function DealBreakersCard({
           value={quote.context?.deal_breakers}
           statuses={statuses}
           disabled={frozen}
+          locked={lockedDealBreakers(constraintsOf(quote))}
           onChange={(next) =>
             updateProposal(quote.id, { context: { ...(quote.context ?? {}), deal_breakers: next } })
           }

@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+import { createEmptyDiscoveryProject } from "../lib/discovery/constants";
+import { DISCOVERY_QUESTIONS } from "../lib/discovery/questions";
+import { assumeAnswer, skipAnswer } from "../lib/discovery/unresolved";
+import {
+  constraintRisks,
+  estherPreRunReview,
+  guidedPreRunReview,
+  reviewKey,
+  type EstherReviewInput,
+} from "../lib/estimator/pre-run-review";
+import type { DiscoveryProject } from "../types/discovery.types";
+
+/**
+ * Risks & assumptions shown and confirmed BEFORE an estimate is built
+ * (2026-12-21): Esther's draft and Generate line items. Pure rules here; the
+ * live flows are in esther-estimate.spec.ts and unresolved-answers.spec.ts.
+ */
+test.skip(({ isMobile }) => isMobile, "pure rules — run once");
+
+const s = <T,>(value: T, source: "document" | "guess" | "none" = "document") => ({ value, source });
+
+const input = (over: Partial<EstherReviewInput["answers"]> = {}, scanOver: Partial<EstherReviewInput["scan"]> = {}): EstherReviewInput => ({
+  scan: {
+    requirements: [{}, {}, {}, {}],
+    platform: s<string | null>("wordpress"),
+    starting_point: s<string | null>("new"),
+    regulated_industry: s<boolean | null>(false),
+    start_date: s<string | null>("2027-01-04"),
+    hard_deadline: s<string | null>(null, "none"),
+    review_days: s<number | null>(3),
+    blackout: s<boolean | null>(false),
+    questions: [{ id: "Q1", question: "How many products?", suggested: "Up to 10", affects: "hours" }],
+    ...scanOver,
+  },
+  answers: {
+    platform: "wordpress",
+    starting_point: "new",
+    regulated_industry: false,
+    regulated_type: null,
+    start_date: "2027-01-04",
+    hard_deadline: "2027-03-01",
+    review_days: 3,
+    blackout: false,
+    blackout_notes: "",
+    extra: { Q1: "20" },
+    skipped: [],
+    ...over,
+  },
+  labels: { platform: "WordPress", starting_point: "Brand-new website" },
+  constraints: [],
+});
+
+test("a clean, fully answered brief has nothing to flag", () => {
+  expect(estherPreRunReview(input())).toEqual({ assumptions: [], risks: [] });
+});
+
+test("guesses kept as-is, not-sure and skipped questions are listed", () => {
+  const r = estherPreRunReview(
+    input({ extra: {}, start_date: "" }, { platform: s<string | null>("wordpress", "guess") }),
+  );
+  expect(r.assumptions).toContain("Platform: WordPress (Esther's guess — not in the document)");
+  expect(r.assumptions).toContain('How many products? — not sure; Esther will assume "Up to 10".');
+  expect(r.assumptions.join(" ")).toContain("as soon as the estimate is approved");
+
+  // A guess the coordinator changed is their answer, not a guess.
+  const changed = estherPreRunReview(input({ platform: "shopify" }, { platform: s<string | null>("wordpress", "guess") }));
+  expect(changed.assumptions.join(" ")).not.toContain("Esther's guess");
+
+  const skipped = estherPreRunReview(input({ extra: {}, skipped: ["Q1"] }));
+  expect(skipped.risks[0]).toContain('Skipped: "How many products?"');
+});
+
+test("risky answers and constraints become risks", () => {
+  const r = estherPreRunReview({
+    ...input({ regulated_industry: true, regulated_type: "healthcare", starting_point: "replace", blackout: true, blackout_notes: "December" }, { requirements: [{}] }),
+    constraints: ["time", "scope", "cost"],
+    budget: 12000,
+  });
+  const all = r.risks.join("\n");
+  expect(all).toContain("only 1 requirement");
+  expect(all).toContain("Regulated industry (healthcare)");
+  expect(all).toContain("Replacing a live website");
+  expect(all).toContain("Blackout periods (December)");
+  expect(all).toContain("all fixed");
+  expect(all).toContain("Mar 1, 2027");
+  expect(all).toContain("$12,000");
+  expect(constraintRisks([])).toEqual([]);
+  expect(constraintRisks(["cost"])[0]).toContain("no amount is set");
+});
+
+test("the questionnaire: assumed answers, skips, risk flags", () => {
+  const q = (id: string) => DISCOVERY_QUESTIONS.find((x) => x.id === id)!;
+  let p = { ...createEmptyDiscoveryProject(), platform: "wordpress", id: "d", created_at: "", updated_at: "" } as DiscoveryProject;
+  p = assumeAnswer(p, q("total_pages"), "Ana", "2026-12-21T00:00:00Z");
+  p = skipAnswer(p, q("hosting_environment"), "Ana", "2026-12-21T00:00:00Z");
+  const r = guidedPreRunReview(p, [{ label: "First-time client", points: 2 }], ["time"], { deadline: "2027-02-01" });
+  expect(r.assumptions.filter((a) => a.startsWith("Total Pages"))).toHaveLength(1); // not listed twice
+  expect(r.risks.join("\n")).toContain("Ana marked it as not changing");
+  expect(r.risks).toContain("First-time client");
+  expect(r.risks.join("\n")).toContain("Feb 1, 2027");
+});
+
+test("a changed list needs a fresh confirmation", () => {
+  const a = estherPreRunReview(input());
+  const b = estherPreRunReview(input({ regulated_industry: true }));
+  expect(reviewKey(a)).toBe(reviewKey(estherPreRunReview(input())));
+  expect(reviewKey(a)).not.toBe(reviewKey(b));
+});

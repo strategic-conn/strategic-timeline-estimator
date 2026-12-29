@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/card";
 import { formatLaunchDay, useQuoteSchedule } from "@/hooks/useQuoteSchedule";
 import { scheduleInputsOf } from "@/lib/discovery/schedule-inputs";
+import { constraintLabel, constraintsOf, timeFallback } from "@/lib/estimator/constraints";
 import { quoteIsFrozen } from "@/lib/sync/estimate-project-sync";
 import { cn } from "@/lib/utils";
 import {
@@ -73,6 +74,9 @@ export function SchedulePlanCard({
   const strategy = strategyOf(quote);
   const strategyLabel = STRATEGY_OPTIONS.find(([v]) => v === strategy)![1];
   const frozen = quoteIsFrozen(quote);
+  // The project constraint picks the plan (Time → Fastest, Scope/Cost → Best-fit…).
+  const constraints = constraintsOf(quote);
+  const setByConstraint = Boolean(constraints?.length);
   const [open, setOpen] = React.useState(false);
 
   const { preview, finish, quoted } = useQuoteSchedule(quote);
@@ -118,6 +122,13 @@ export function SchedulePlanCard({
                   <Lock className="size-3.5" aria-hidden />
                   Locked with the price once approved
                 </span>
+              ) : setByConstraint ? (
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="strategy-by-constraint">
+                  <Lock className="size-3.5" aria-hidden />
+                  {timeFallback(constraints)
+                    ? `Set by the project constraints (${constraintLabel(constraints)}): Best-fit, or Fastest when Best-fit misses the deadline`
+                    : `Set by the project constraints (${constraintLabel(constraints)})`}
+                </span>
               ) : null}
             </div>
             <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Timeline plan">
@@ -128,7 +139,7 @@ export function SchedulePlanCard({
                     key={val}
                     type="button"
                     aria-pressed={on}
-                    disabled={frozen}
+                    disabled={frozen || setByConstraint}
                     onClick={() =>
                       updateProposal(quote.id, {
                         schedule_plan: { ...(quote.schedule_plan ?? {}), strategy: val },

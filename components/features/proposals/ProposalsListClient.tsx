@@ -103,6 +103,12 @@ import { tourAnchor } from "@/lib/tours/ids";
 import { AppHelp } from "@/components/common/app-help";
 import { EstimateChooser } from "@/components/features/esther-estimate/EstimateChooser";
 import { EstherEstimateFlow } from "@/components/features/esther-estimate/EstherEstimateFlow";
+import {
+  ConstraintFields,
+  EMPTY_CONSTRAINT,
+  constraintMissing,
+  type ConstraintDraft,
+} from "@/components/features/proposals/ProjectConstraint";
 
 
 /** The New-estimate dialog's "How do you want to scope it?" choice. */
@@ -178,6 +184,9 @@ export function ProposalsListClient() {
   const [newZoho, setNewZoho] = React.useState<ProposalZohoLink | null>(null);
   const [newTitle, setNewTitle] = React.useState("");
   const [newClient, setNewClient] = React.useState("");
+  // The project constraints (any of Time / Scope / Cost, or None) — required on every new estimate.
+  const [newConstraint, setNewConstraint] = React.useState<ConstraintDraft>(EMPTY_CONSTRAINT);
+  const constraintGaps = constraintMissing(newConstraint);
   const [newPlatform, setNewPlatform] =
     React.useState<ProposalPlatform>(DEFAULT_PLATFORM);
   const [deleteTarget, setDeleteTarget] = React.useState<ClientQuote | null>(
@@ -225,6 +234,7 @@ export function ProposalsListClient() {
     const title = newTitle.trim();
     if (!title) return;
     if (isSupabaseConfigured && !newZoho?.account_id) return;
+    if (constraintGaps.length || !newConstraint.constraints) return;
     // How to scope it is asked up front (decided 2026-11-12): it makes the
     // coordinator think about how well the scope is known, and the line-items
     // path carries a disclaimer about non-catalog hours. Not a lock — both tabs
@@ -257,10 +267,18 @@ export function ProposalsListClient() {
       platform: newPlatform,
       // Only set when the client was picked from Zoho (typing clears it).
       zoho: newZoho,
+      constraint: {
+        keys: newConstraint.constraints,
+        deadline: newConstraint.deadline,
+        budget: newConstraint.budget,
+        requirements_complete: newConstraint.constraints.includes("scope") ? newConstraint.requirementsComplete : null,
+        strategy: newConstraint.constraints.length ? null : newConstraint.strategy,
+      },
     });
     setCreateOpen(false);
     setNewTitle("");
     setNewClient("");
+    setNewConstraint(EMPTY_CONSTRAINT);
     setNewPlatform(DEFAULT_PLATFORM);
     setNewZoho(null);
     setNewMode("guided");
@@ -753,6 +771,15 @@ export function ProposalsListClient() {
               </Select>
             </div>
             <div className="grid gap-2">
+              <span className="text-sm font-medium">
+                {"What has the client fixed?"}
+              </span>
+              <p className="-mt-1 text-xs text-muted-foreground">
+                Tick every one that applies. It decides who gets each task, and the estimate is checked against each one. Required.
+              </p>
+              <ConstraintFields value={newConstraint} onChange={setNewConstraint} idPrefix="new-constraint" />
+            </div>
+            <div className="grid gap-2">
               <span id="quote-mode-label" className="text-sm font-medium">
                 How do you want to scope it?
               </span>
@@ -825,6 +852,11 @@ export function ProposalsListClient() {
               )}
             </div>
           </div>
+          {constraintGaps.length && newConstraint.constraints ? (
+            <p className="text-xs text-muted-foreground" data-testid="constraint-missing">
+              {`Still needed: ${constraintGaps.join(", ")}.`}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"
@@ -836,7 +868,11 @@ export function ProposalsListClient() {
             <Button
               type="button"
               onClick={submitCreate}
-              disabled={!newTitle.trim() || (isSupabaseConfigured && !newZoho?.account_id)}
+              disabled={
+                !newTitle.trim() ||
+                (isSupabaseConfigured && !newZoho?.account_id) ||
+                constraintGaps.length > 0
+              }
             >
               Create and open
             </Button>

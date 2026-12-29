@@ -127,6 +127,12 @@ export interface DiscoveryProject {
    */
   unresolved?: Record<string, UnresolvedAnswer>;
 
+  /**
+   * The last "I've reviewed these risks and assumptions" before Generate line
+   * items: who, when, and the list they were shown (lib/estimator/pre-run-review).
+   */
+  review_ack?: { by: string; at: string; assumptions: string[]; risks: string[] } | null;
+
   created_at: string;
   updated_at: string;
 }

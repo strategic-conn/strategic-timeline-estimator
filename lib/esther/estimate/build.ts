@@ -1,4 +1,5 @@
 import { computeLineHours } from "@/lib/constants/proposal-estimator";
+import { constraintStrategy } from "@/lib/estimator/constraints";
 import { missingRoleLine } from "@/lib/estimator/send-checks";
 import { catalogForPlatform, type ProposalPlatform } from "@/lib/proposal-catalog";
 import type {
@@ -145,6 +146,9 @@ export function contextFromAnswers(
     regulated_industry: a.regulated_industry,
     regulated_type: a.regulated_industry ? (a.regulated_type ?? undefined) : undefined,
     deal_breakers: a.deal_breakers?.picked.length ? a.deal_breakers : undefined,
+    ...(a.constraint
+      ? { constraints: a.constraint.keys, requirements_complete: a.constraint.requirements_complete }
+      : {}),
     assumptions: draft.assumptions.map((s) => tidy(s, 300)).filter(Boolean).slice(0, 25),
     esther: meta,
   };
@@ -153,7 +157,8 @@ export function contextFromAnswers(
 /** The confirmed answers → the Adjust tab's schedule fields (Best-fit planning). */
 export function schedulePlanFromAnswers(a: ConfirmedAnswers): ProposalSchedulePlan {
   return {
-    strategy: "efficient",
+    // The constraint fixes the plan (Time → Fastest…); None = the coordinator's pick.
+    strategy: constraintStrategy(a.constraint?.keys) ?? a.constraint?.strategy ?? "efficient",
     start_date: DATE.test(a.start_date) ? a.start_date : null,
     hard_deadline: DATE.test(a.hard_deadline) ? a.hard_deadline : null,
     review_days: clampInt(a.review_days, 1, 30),

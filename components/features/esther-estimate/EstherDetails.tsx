@@ -297,6 +297,10 @@ export function EstherDetails({
   startAtReview = false,
   deadlineRequired = false,
   onSaveLater,
+  blockedBy = [],
+  reviewNotice,
+  startAt,
+  onStepChange,
 }: {
   scan: ScanResult;
   fileName: string;
@@ -313,6 +317,14 @@ export function EstherDetails({
   deadlineRequired?: boolean;
   /** Save her reading + the answers so far, to finish after asking the client. */
   onSaveLater?: () => void;
+  /** Also holds Build back (the project constraint: Scope without every requirement). */
+  blockedBy?: string[];
+  /** Shown on the review, above the footer (why Build is held back, and the way out). */
+  reviewNotice?: React.ReactNode;
+  /** Reopen on the step saved by "Save and finish later" ("review", "q:Q2", …). */
+  startAt?: string | null;
+  /** The step on screen, so "Save and finish later" can come back to it. */
+  onStepChange?: (at: string) => void;
 }) {
   const set = <K extends keyof DetailsDraft>(k: K, v: DetailsDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
@@ -344,7 +356,13 @@ export function EstherDetails({
     ...scan.questions.map((q) => `q:${q.id}` as const),
     "review",
   ]);
-  const [at, setAt] = React.useState<StepId>(startAtReview ? "review" : "intro");
+  const [at, setAt] = React.useState<StepId>(() =>
+    startAtReview ? "review" : startAt && path.includes(startAt as StepId) ? (startAt as StepId) : "intro",
+  );
+  // Tell the flow where we are, so "Save and finish later" comes back here.
+  React.useEffect(() => {
+    onStepChange?.(at);
+  }, [at, onStepChange]);
   /** Changing one answer from the review returns to the review. */
   const [fromReview, setFromReview] = React.useState(startAtReview);
 
@@ -388,7 +406,7 @@ export function EstherDetails({
     advanceTimer.current = setTimeout(goNext, 380);
   };
 
-  const missing = missingAnswers(draft, zoho, deadlineRequired);
+  const missing = [...missingAnswers(draft, zoho, deadlineRequired), ...blockedBy];
 
   /** Whether this screen's answer lets Next go (optional ones always do). */
   const answered = (s: StepId): boolean => {
@@ -768,7 +786,7 @@ export function EstherDetails({
             source={sourceOf[k]}
             quote={
               k === "blackout"
-                ? scan.blackout.quote || scan.blackout_notes.quote
+                ? scan.blackout.quote
                 : k === "regulated_industry"
                   ? scan.regulated_industry.quote || scan.regulated_type.quote
                   : scan[k].quote
@@ -810,6 +828,7 @@ export function EstherDetails({
         <div key={at} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
           {body}
         </div>
+        {at === "review" && reviewNotice ? reviewNotice : null}
         {/* Enter submits from a text box. */}
         <button type="submit" className="hidden" tabIndex={-1} aria-hidden />
       </form>

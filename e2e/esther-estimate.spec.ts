@@ -150,6 +150,24 @@ test.describe("rules (pure)", () => {
     }
   });
 
+  test("the scan stays under the API's grammar size limit", () => {
+    // Field count is what tipped it (2026-12-28): with "starting point" and her
+    // questions' "affects" label both added, EVERY scan was refused ("The
+    // compiled grammar is too large") until two redundant quotes were dropped.
+    // Measured live: 60 fields fails, 59 passes; it is 58 now. Adding a field to the scan
+    // means removing one, or re-measuring against the API first.
+    let fields = 0;
+    const walk = (n: unknown): void => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!n || typeof n !== "object") return;
+      const o = n as Record<string, unknown>;
+      if (o.type === "object") fields += Object.keys(o.properties as object).length;
+      Object.values(o).forEach(walk);
+    };
+    walk(apiSchema(scanResultSchema));
+    expect(fields, "fields in the scan schema").toBeLessThanOrEqual(58);
+  });
+
   test("the progress bar is time-based but never claims done before the answer", () => {
     expect(progressAt(0, 40)).toBe(0);
     expect(progressAt(40, 40)).toBeGreaterThan(75); // about 80% at the usual time
@@ -317,6 +335,7 @@ async function mockEsther(page: Page) {
     // The confirmed answers travel with the request.
     const body = r.request().postData() ?? "";
     expect(body).toContain('"review_days":5');
+    expect(body).toContain('"constraint":{"keys":["scope"],"requirements_complete":true');
     await new Promise((res) => setTimeout(res, 1500));
     await r.fulfill({ json: { draft: DRAFT } });
   });
@@ -353,6 +372,12 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
     buffer: Buffer.from("Sunrise Bakery wants a new WordPress site to replace our old site, with order cakes online."),
   });
   await expect(flow.getByText("bakery-brief.txt")).toBeVisible();
+  // The project constraint is required before she reads (Scope + all requirements in).
+  await expect(read).toBeDisabled();
+  const constraint = flow.getByTestId("esther-constraint");
+  await constraint.getByRole("checkbox", { name: /^scope/i }).click();
+  await expect(read).toBeDisabled();
+  await constraint.getByRole("radio", { name: /^yes$/i }).click();
   await read.click();
 
   // Esther at work.
@@ -418,7 +443,6 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   // The review: everything she'll use, found answers included.
   await at("review");
   const build = flow.getByRole("button", { name: /build my estimate/i });
-  await expect(flow.getByTestId("esther-missing")).toContainText("All set");
   const review = flow.getByTestId("esther-review");
   await expect(review.locator('[data-review="starting_point"]')).toContainText("Replacing their current website — https://example.com");
   await expect(review.locator('[data-review="review_days"]')).toContainText("5 working days");
@@ -430,6 +454,14 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   await expect(flow.getByText("“replace our old site”")).toBeVisible();
   await flow.getByRole("button", { name: /^done$/i }).click();
   await at("review");
+
+  // Risks & assumptions are confirmed before she drafts (it costs tokens).
+  const risks = flow.getByTestId("risk-review");
+  await expect(risks.getByTestId("risk-review-risks")).toContainText("Replacing a live website");
+  await expect(build).toBeDisabled();
+  await expect(flow.getByTestId("esther-missing")).toContainText("Confirm you've reviewed the risks and assumptions");
+  await risks.getByTestId("risk-review-ack").click();
+  await expect(flow.getByTestId("esther-missing")).toContainText("All set");
 
   await build.click();
   await expect(flow.getByText("Esther is drafting your estimate")).toBeVisible();
@@ -468,6 +500,13 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
     expect(row[0].line_items).toHaveLength(4);
     expect(row[0].schedule_plan).toMatchObject({ review_days: 5, blackout: false, start_date: null });
     expect(row[0].context.esther.uncovered).toEqual(["R3"]);
+    // The confirmation is logged with the list that was shown.
+    expect(row[0].context.esther.review_ack.risks.join(" ")).toContain("Replacing a live website");
+    expect(row[0].context.esther.review_ack.at).toBeTruthy();
+    expect(row[0].context.constraints).toEqual(["scope"]);
+    expect(row[0].context.requirements_complete).toBe(true);
+    expect(row[0].requirements_unclear).toBe(false);
+    expect(row[0].schedule_plan.strategy).toBe("efficient");
     expect(row[0].context.assumptions).toEqual(DRAFT.assumptions);
     expect(row[0].discovery).toBeNull();
   } finally {
@@ -527,6 +566,8 @@ test("the dropzone takes Excel and CSV, and names what it takes when it can't", 
   await expect(flow).toContainText("PDF, Word, Excel, CSV or text");
   const input = flow.getByTestId("esther-file-input");
   const read = flow.getByRole("button", { name: /let esther read it/i });
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^none of these/i }).click();
+  await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^best-fit/i }).click();
   for (const name of ["scope.xlsx", "scope.csv"]) {
     await input.setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from("Page,Hours") });
     await expect(read).toBeEnabled();
@@ -552,10 +593,14 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
     mimeType: "text/plain",
     buffer: Buffer.from("Sunrise Bakery wants a new WordPress site to replace our old site, with order cakes online."),
   });
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^scope/i }).click();
+  await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i }).click();
   await flow.getByRole("button", { name: /let esther read it/i }).click();
   const step = flow.getByTestId("esther-step");
   await expect(step).toHaveAttribute("data-step", "intro", { timeout: 15_000 });
   await flow.getByRole("button", { name: /let's go/i }).click();
+  await expect(step).not.toHaveAttribute("data-step", "intro");
+  const savedAt = await step.getAttribute("data-step");
   await flow.getByRole("button", { name: /save and finish later/i }).click();
   await expect(page.getByText("Saved — finish it later")).toBeVisible();
 
@@ -570,13 +615,67 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
     expect(rows).toHaveLength(1);
     expect(rows[0].line_items).toEqual([]);
     expect(rows[0].context.esther_pending.file_name).toBe("bakery-brief.txt");
+    expect(rows[0].context.esther_pending.constraint).toMatchObject({ keys: ["scope"], requirements_complete: false });
+    expect(rows[0].context.esther_pending.step).toBe("details");
+    expect(rows[0].context.esther_pending.at).toBe(savedAt);
     await expect(page.getByText("Waiting for your answers").first()).toBeVisible();
 
-    // Reopen: straight back into the questions.
+    // Reopen: back on the exact question she was on.
     await page.goto(`/proposals/${ids[0]}`);
     await waitForApp(page);
     await page.getByTestId("esther-pending").getByRole("button", { name: /continue with esther/i }).click();
-    await expect(step).toHaveAttribute("data-step", "intro");
+    await expect(step).toHaveAttribute("data-step", savedAt!);
+  } finally {
+    for (const id of ids) {
+      await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, {
+        method: "DELETE",
+        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      });
+    }
+  }
+});
+
+test("Esther: save and finish later works on the first screen and reopens it as it was", async ({ page }) => {
+  test.skip(!sbUrl || !sbKey, "needs the live database");
+  test.setTimeout(120_000);
+  await mockEsther(page);
+  await page.goto("/proposals");
+  await waitForApp(page);
+  await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+  await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+  const flow = page.getByTestId("esther-flow");
+  const save = flow.getByTestId("esther-save-later-drop");
+  await expect(save).toBeDisabled(); // nothing on the screen yet
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^scope/i }).click();
+  await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i }).click();
+  await flow.getByRole("button", { name: /paste/i }).first().click();
+  const text = `${E2E_PREFIX} first-screen brief: a five-page site for a florist.`;
+  await flow.getByRole("textbox").first().fill(text);
+  await save.click();
+  await expect(page.getByText("Saved — finish it later")).toBeVisible();
+
+  const rows = await (
+    await fetch(
+      `${sbUrl}/rest/v1/proposals?context->esther_pending->>pasted=eq.${encodeURIComponent(text)}&select=id,line_items,context`,
+      { headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` } },
+    )
+  ).json();
+  const ids: string[] = rows.map((r: { id: string }) => r.id);
+  try {
+    expect(rows).toHaveLength(1);
+    expect(rows[0].line_items).toEqual([]);
+    expect(rows[0].context.esther_pending.step).toBe("drop");
+    expect(rows[0].context.esther_pending.scan ?? null).toBeNull();
+    expect(rows[0].context.esther_pending.constraint).toMatchObject({ keys: ["time", "scope"], requirements_complete: false });
+
+    await page.goto(`/proposals/${ids[0]}`);
+    await waitForApp(page);
+    await page.getByTestId("esther-pending").getByRole("button", { name: /continue with esther/i }).click();
+    const reopened = page.getByTestId("esther-flow");
+    await expect(reopened.getByRole("textbox").first()).toHaveValue(text);
+    await expect(reopened.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i })).toBeChecked();
+    await expect(reopened.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i })).toBeChecked();
   } finally {
     for (const id of ids) {
       await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, {

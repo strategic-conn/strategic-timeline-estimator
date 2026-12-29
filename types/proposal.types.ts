@@ -312,20 +312,69 @@ export interface ProposalContext {
   esther?: import("@/lib/esther/estimate/types").EstherDraftMeta | null;
   /**
    * "Save and finish later" in Let Esther estimate (revision 3): her reading
-   * and the answers so far, while the coordinator checks with the client. The
-   * client's file is NOT kept — it is dropped again before she drafts.
+   * and the answers so far, while the coordinator checks with the client.
+   * Saved from her first screen too (no scan / draft yet). The client's file is
+   * kept privately in the `esther-documents` bucket (0057) at `file_path`,
+   * pasted text in `pasted`; both go once she drafts or the row is deleted.
    * Cleared (the row replaced) once she drafts.
    */
   esther_pending?: {
-    scan: import("@/lib/esther/estimate/types").ScanResult;
-    draft: import("@/components/features/esther-estimate/EstherDetails").DetailsDraft;
+    scan?: import("@/lib/esther/estimate/types").ScanResult | null;
+    draft?: import("@/components/features/esther-estimate/EstherDetails").DetailsDraft | null;
+    /** Where it was left: her first screen, or a step of the conversation ("review", "q:Q2", …). */
+    step?: "drop" | "details";
+    at?: string | null;
+    /** The client's file in the private bucket, or null (pasted / none / not kept). */
+    file_path?: string | null;
+    /** Pasted text instead of a file. */
+    pasted?: string | null;
     deal_breakers: import("@/lib/estimator/deal-breakers").DealBreakers;
+    /** The project constraint picked on Esther's first screen. */
+    constraint?: import("@/lib/esther/estimate/types").ConfirmedAnswers["constraint"];
     note: string;
     file_name: string;
     saved_at: string;
   } | null;
   /** What the client won't move on (Setup / Esther's first screen) — `lib/estimator/deal-breakers.ts`. */
   deal_breakers?: import("@/lib/estimator/deal-breakers").DealBreakers | null;
+  /**
+   * The project's constraints (New-estimate dialog, Esther, Setup) —
+   * `lib/estimator/constraints.ts`. Any combination of Time (fixed deadline),
+   * Scope (fixed requirements) and Cost (fixed budget); `[]` = None. Missing on
+   * estimates made before the question: they plan as they always did. Read
+   * ONLY through `constraintsOf`, which also maps `constraint` below.
+   */
+  constraints?: ConstraintKey[] | null;
+  /** Legacy single choice (first cut, never shipped) — mapped by `constraintsOf`. */
+  constraint?: ProjectConstraint | null;
+  /** Scope's question: "Do you have all the requirements from the client?" null = not answered. */
+  requirements_complete?: boolean | null;
+  /** Which constraint the coordinator protects when they conflict ("all" = keep all, review alternatives). */
+  constraint_priority?: ConstraintKey | "all" | null;
+  /** Every change to a fixed deadline / budget / scope, with the client's approval (newest last). */
+  constraint_changes?: ConstraintChange[];
+  /** Lines moved to a phase 2 to resolve a conflict — kept so they can be restored. */
+  phase2_lines?: ProposalLineItem[];
+}
+
+/** Time = fixed deadline, Scope = fixed requirements, Cost = fixed budget. Not exclusive. */
+export type ConstraintKey = "time" | "scope" | "cost";
+
+/** Legacy single choice — see `constraintsOf`. */
+export type ProjectConstraint = "time" | "scope" | "cost" | "all" | "none";
+
+/** A change to a fixed constraint, documented with the client's approval. */
+export interface ConstraintChange {
+  kind: "deadline" | "budget" | "scope";
+  from: string; // e.g. "2027-03-01", "$40,000", "Line A, Line B"
+  to: string;
+  /** Who at the client approved it; null when the constraint wasn't fixed (no approval needed). */
+  client_contact: string | null;
+  method: string | null; // Email / Call / Meeting / Signed change order
+  approved_on: string | null; // YYYY-MM-DD
+  note: string;
+  by: string | null; // who recorded it (name)
+  at: string; // ISO timestamp
 }
 
 export interface ClientQuote {

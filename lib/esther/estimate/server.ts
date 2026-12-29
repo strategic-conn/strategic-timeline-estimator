@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { STARTING_POINTS } from "@/lib/discovery/constants";
+import { constraintPrompt } from "@/lib/estimator/constraints";
 import { dealBreakersPrompt } from "@/lib/estimator/deal-breakers";
 import { DEFAULT_HOURLY_RATES, type HourlyRate } from "@/lib/pricing/hourly-rates";
 import { catalogForPlatform, type ProposalPlatform } from "@/lib/proposal-catalog";
@@ -322,6 +323,7 @@ function draftTask(
 ): string {
   const catalog = catalogForPlatform(platform);
   const dealBreakers = dealBreakersPrompt(answers.deal_breakers, answers.hard_deadline);
+  const constraint = constraintPrompt(answers.constraint?.keys);
   const rows = catalog
     .map(
       (c) =>
@@ -348,7 +350,7 @@ Confirmed by the coordinator:
 - Goal: ${answers.primary_goal ?? "not set"}
 - Starting point: ${STARTING_LABEL[answers.starting_point]}${answers.starting_point !== "new" && answers.current_url ? ` (${answers.current_url})` : ""}
 - Regulated industry: ${answers.regulated_industry ? (answers.regulated_type ?? "yes") : "no"}
-${extra ? `\nAnswers to your questions:\n${extra}\n` : ""}${
+${extra ? `\nAnswers to your questions:\n${extra}\n` : ""}${constraint ? `\n${constraint}\n` : ""}${
   dealBreakers
     ? `
 Deal-breakers — the client won't move on these:

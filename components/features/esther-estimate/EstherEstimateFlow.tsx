@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Sparkles, TriangleAlert, Upload, X } from "lucide-react";
+import { FileText, Save, Sparkles, TriangleAlert, Upload, X } from "lucide-react";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { DEFAULT_PLATFORM } from "@/lib/proposal-catalog";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -37,10 +39,29 @@ import { useAuthStore } from "@/store/auth-store";
 import type { ProposalContext, ProposalZohoLink } from "@/types/proposal.types";
 
 import { DealBreakersFields } from "@/components/features/proposals/DealBreakers";
+import {
+  ConstraintFields,
+  EMPTY_CONSTRAINT,
+  type ConstraintDraft,
+} from "@/components/features/proposals/ProjectConstraint";
+import {
+  constraintAnswersMissing,
+  constraintsOf,
+  dealBreakersFor,
+  hasScope,
+  hasTime,
+  lockedDealBreakers,
+} from "@/lib/estimator/constraints";
+import type { ConstraintKey } from "@/types/proposal.types";
 import type { DealBreakers } from "@/lib/estimator/deal-breakers";
 
 import { EstherDetails, initialDraft, toConfirmed, type DetailsDraft } from "./EstherDetails";
 import { EstherMagic } from "./EstherMagic";
+import { loadEstherDocument, removeEstherDocument, storeEstherDocument } from "@/lib/esther/estimate/documents";
+import { RiskReviewPanel } from "@/components/features/proposals/RiskReview";
+import { estherPreRunReview, reviewKey } from "@/lib/estimator/pre-run-review";
+import { STARTING_POINT_OPTIONS } from "@/lib/discovery/constants";
+import { PROPOSAL_PLATFORM_OPTIONS } from "@/lib/proposal-catalog";
 
 /**
  * "Let Esther estimate" — drop the client's document, Esther reads it, asks
@@ -94,17 +115,85 @@ export function EstherEstimateFlow({
   const updateProposal = useProposalEstimatorStore((s) => s.updateProposal);
   const deleteProposal = useProposalEstimatorStore((s) => s.deleteProposal);
 
-  const [step, setStep] = React.useState<Step>(resume ? "details" : "drop");
+  // Resumed: back where it was saved — her first screen, or the conversation.
+  const [step, setStep] = React.useState<Step>(
+    resume ? (resume.pending.step ?? (resume.pending.scan ? "details" : "drop")) : "drop",
+  );
   const [file, setFile] = React.useState<File | null>(null);
-  const [pasteMode, setPasteMode] = React.useState(false);
-  const [pasted, setPasted] = React.useState("");
+  const [pasteMode, setPasteMode] = React.useState(Boolean(resume?.pending.pasted));
+  const [pasted, setPasted] = React.useState(resume?.pending.pasted ?? "");
+  /** The step of her conversation on screen, kept by "Save and finish later". */
+  const detailsAt = React.useRef<string | null>(resume?.pending.at ?? null);
+  /** The client's file kept privately for this waiting estimate (0057). */
+  const storedPath = React.useRef<string | null>(resume?.pending.file_path ?? null);
+  const [loadingFile, setLoadingFile] = React.useState(Boolean(resume?.pending.file_path));
+  React.useEffect(() => {
+    const path = resume?.pending.file_path;
+    if (!path) return;
+    let live = true;
+    void loadEstherDocument(path, resume.pending.file_name).then((f) => {
+      if (!live) return;
+      if (f) setFile(f);
+      else storedPath.current = null; // gone: it's dropped again before Build
+      setLoadingFile(false);
+    });
+    return () => {
+      live = false;
+    };
+    // Once, when the waiting estimate opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [note, setNote] = React.useState(resume?.pending.note ?? "");
   const [dealBreakers, setDealBreakers] = React.useState<DealBreakers>(resume?.pending.deal_breakers ?? { picked: [] });
+  // The project constraints — required, like the New-estimate dialog's. The
+  // deadline is asked in her conversation and the budget on the (locked)
+  // Budget cap deal-breaker, so each is asked once.
+  const [constraint, setConstraintDraft] = React.useState<ConstraintDraft>(() => {
+    const c = resume?.pending.constraint as { keys?: ConstraintKey[]; value?: string; requirements_complete: boolean | null; strategy: ConstraintDraft["strategy"] } | null | undefined;
+    if (!c) return EMPTY_CONSTRAINT;
+    // A "finish later" saved by the first cut carries a single `value`.
+    const keys = c.keys ?? constraintsOf({ context: { constraint: (c.value ?? null) as never } }) ?? null;
+    return { ...EMPTY_CONSTRAINT, constraints: keys, requirementsComplete: c.requirements_complete, strategy: c.strategy };
+  });
+  const setConstraint = (next: ConstraintDraft) => {
+    setConstraintDraft(next);
+    setDealBreakers((db) => dealBreakersFor(db, next.constraints));
+  };
+  // Deadline + budget are checked elsewhere (her conversation; the deal-breaker's amount).
+  const constraintGaps = constraintAnswersMissing({ ...constraint, deadline: "0000-00-00", budget: 1 });
+  const scopeBlocked = hasScope(constraint.constraints) && constraint.requirementsComplete !== true;
+  const confirmedConstraint = constraint.constraints
+    ? {
+        keys: constraint.constraints,
+        requirements_complete: hasScope(constraint.constraints) ? constraint.requirementsComplete : null,
+        strategy: constraint.constraints.length ? null : constraint.strategy,
+      }
+    : null;
   const [dragging, setDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scan, setScan] = React.useState<ScanResult | null>(resume?.pending.scan ?? null);
   const [fileName, setFileName] = React.useState(resume?.pending.file_name ?? "");
-  const [draft, setDraft] = React.useState<DetailsDraft | null>(resume ? { ...resume.pending.draft, skipped: resume.pending.draft.skipped ?? [] } : null);
+  const [draft, setDraft] = React.useState<DetailsDraft | null>(
+    resume?.pending.draft ? { ...resume.pending.draft, skipped: resume.pending.draft.skipped ?? [] } : null,
+  );
+  // Risks & assumptions, confirmed before she drafts (it costs tokens). The
+  // confirmation belongs to the list it was given for: change an answer and
+  // the list changes, so it has to be confirmed again.
+  const preRun =
+    scan && draft
+      ? estherPreRunReview({
+          scan,
+          answers: draft,
+          labels: {
+            platform: PROPOSAL_PLATFORM_OPTIONS.find((p) => p.value === draft.platform)?.label,
+            starting_point: STARTING_POINT_OPTIONS.find((o) => o.value === draft.starting_point)?.label,
+          },
+          constraints: constraint.constraints,
+          budget: dealBreakers.budget_cap ?? null,
+        })
+      : null;
+  const [ack, setAck] = React.useState<{ key: string; at: string } | null>(null);
+  const reviewed = Boolean(preRun && ack?.key === reviewKey(preRun));
   const [zoho, setZoho] = React.useState<ProposalZohoLink | null>(resume?.zoho ?? null);
   const [lookupOpen, setLookupOpen] = React.useState(false);
   /** A draft was tried: coming back (failed / stopped) lands on the review. */
@@ -119,6 +208,8 @@ export function EstherEstimateFlow({
     setPasteMode(false);
     setPasted("");
     setNote("");
+    setConstraintDraft(EMPTY_CONSTRAINT);
+    setDealBreakers({ picked: [] });
     setError(null);
     setScan(null);
     setDraft(null);
@@ -161,7 +252,8 @@ export function EstherEstimateFlow({
       (k === "must_haves" && !dealBreakers.must_haves?.trim()) ||
       (k === "other" && !dealBreakers.other?.trim()),
   );
-  const canRead = (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete;
+  const canRead =
+    (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete && constraintGaps.length === 0;
 
   const read = async () => {
     const ctl = new AbortController();
@@ -188,37 +280,71 @@ export function EstherEstimateFlow({
   const hasDocument = pasteMode ? pasted.trim().length >= 40 : Boolean(file);
   const [needDocument, setNeedDocument] = React.useState(false);
 
-  /** "Save and finish later": her reading + the answers, never the file. */
+  /**
+   * "Save and finish later", from her first screen or anywhere in the
+   * conversation: everything on screen, the step it was on, and the client's
+   * document (pasted text in the row, a file in the private bucket, 0057).
+   */
+  const [saving, setSaving] = React.useState(false);
   const saveLater = async () => {
-    if (!scan || !draft) return;
-    const pending: Pending = {
-      scan,
-      draft,
-      deal_breakers: dealBreakers,
-      note,
-      file_name: pasteMode ? "Pasted scope" : (file?.name ?? fileName),
-      saved_at: new Date().toISOString(),
-    };
-    const answers = toConfirmed(draft);
-    const title = answers.title || scan.project_title || "Esther estimate";
-    if (resume) {
-      updateProposal(resume.quoteId, { title, zoho, context: { esther_pending: pending } });
-    } else {
-      const id = await createEstimate({
-        title,
-        client_name: answers.client_name || undefined,
-        platform: answers.platform,
-        zoho,
-        requirements_unclear: false,
-        line_items: [],
-        context: { esther_pending: pending },
-        schedule_plan: schedulePlanFromAnswers(answers),
+    setSaving(true);
+    try {
+      // Keep the file once; a different file replaces the stored one.
+      let filePath = storedPath.current;
+      let newlyStored: string | null = null;
+      if (!pasteMode && file && !(filePath && filePath.endsWith(`/${file.name.replace(/[^\w.\- ]+/g, "_").slice(-120)}`))) {
+        const kept = await storeEstherDocument(file);
+        newlyStored = kept;
+        if (kept && filePath) void removeEstherDocument(filePath);
+        filePath = kept ?? filePath;
+      }
+      if (pasteMode && filePath) {
+        void removeEstherDocument(filePath);
+        filePath = null;
+      }
+      storedPath.current = filePath;
+      const pending: Pending = {
+        scan,
+        draft,
+        step: scan && draft && step === "details" ? "details" : "drop",
+        at: detailsAt.current,
+        file_path: filePath,
+        pasted: pasteMode ? pasted : null,
+        deal_breakers: dealBreakers,
+        constraint: confirmedConstraint,
+        note,
+        file_name: pasteMode ? "Pasted scope" : (file?.name ?? fileName),
+        saved_at: new Date().toISOString(),
+      };
+      const answers = draft ? toConfirmed(draft) : null;
+      const title = answers?.title || scan?.project_title || (file ? `Esther: ${file.name}` : "Esther estimate");
+      if (resume) {
+        updateProposal(resume.quoteId, { title, zoho, context: { esther_pending: pending } });
+      } else {
+        const id = await createEstimate({
+          title,
+          client_name: answers?.client_name || undefined,
+          platform: answers?.platform ?? DEFAULT_PLATFORM,
+          zoho,
+          requirements_unclear: false,
+          line_items: [],
+          context: { esther_pending: pending },
+          schedule_plan: answers ? schedulePlanFromAnswers(answers) : { strategy: "efficient" },
+        });
+        if (!id) {
+          if (newlyStored) void removeEstherDocument(newlyStored);
+          return;
+        }
+      }
+      const fileKept = pasteMode || !file || Boolean(filePath);
+      toast.success("Saved — finish it later", {
+        description: fileKept
+          ? "It's in your estimates as \"Waiting for your answers\". Continue with Esther picks up right here."
+          : "It's in your estimates as \"Waiting for your answers\". The file couldn't be kept, so you'll drop it again before Esther drafts.",
       });
-      if (!id) return;
+    } finally {
+      setSaving(false);
     }
-    toast.success("Saved — finish it later", {
-      description: "It's in your estimates as \"Waiting for your answers\". You'll drop the client's file again before Esther drafts.",
-    });
     close();
     if (!resume) router.push("/proposals");
   };
@@ -238,6 +364,7 @@ export function EstherEstimateFlow({
     const answers = {
       ...toConfirmed(draft),
       deal_breakers: dealBreakers.picked.length ? dealBreakers : null,
+      constraint: confirmedConstraint,
     };
     try {
       const form = documentForm();
@@ -259,6 +386,7 @@ export function EstherEstimateFlow({
         open_questions: result.open_questions,
         based_on: history?.used ?? [],
         references_used: history?.references ?? 0,
+        review_ack: preRun && ack ? { ...preRun, by: userName || "Someone", at: ack.at } : undefined,
         skipped: (answers.skipped ?? []).map((qid) => ({
           question: scan.questions.find((q) => q.id === qid)?.question ?? qid,
           by: userName || "Someone",
@@ -270,7 +398,8 @@ export function EstherEstimateFlow({
         client_name: answers.client_name || undefined,
         platform: answers.platform,
         zoho,
-        requirements_unclear: result.requirements_unclear,
+        // Scope's "we have every requirement" locks "not pinned down" off.
+        requirements_unclear: hasScope(constraint.constraints) ? false : result.requirements_unclear,
         line_items: lines,
         context: contextFromAnswers(answers, result, meta),
         schedule_plan: schedulePlanFromAnswers(answers),
@@ -279,8 +408,12 @@ export function EstherEstimateFlow({
         setStep("details");
         return;
       }
-      // The placeholder from "Save and finish later" is replaced by the real one.
+      // The placeholder from "Save and finish later" is replaced by the real one
+      // (deleting it also removes the kept file); a file kept by a save in this
+      // same session goes too.
       if (resume) deleteProposal(resume.quoteId);
+      if (storedPath.current && storedPath.current !== resume?.pending.file_path) void removeEstherDocument(storedPath.current);
+      storedPath.current = null;
       const toConfirm = lines.filter((l) => l.catalog_id == null && l.hours_confirmed === false).length;
       toast.success("Esther's estimate is ready", {
         description: toConfirm
@@ -443,12 +576,34 @@ export function EstherEstimateFlow({
                   placeholder="e.g. They already have a logo. Budget is tight."
                 />
               </label>
+              <fieldset className="flex flex-col gap-2 rounded-xl border border-border/70 p-3" data-testid="esther-constraint">
+                <legend className="px-1 text-sm font-medium">
+                  {"What has the client fixed? "}
+                  <span className="font-normal text-muted-foreground">(required) — tick every one that applies</span>
+                </legend>
+                <ConstraintFields
+                  value={constraint}
+                  onChange={setConstraint}
+                  idPrefix="esther-constraint"
+                  hideDeadline
+                  hideBudget
+                />
+                {constraintGaps.length ? (
+                  <p className="text-xs text-muted-foreground">{`Still needed: ${constraintGaps.join(", ")}.`}</p>
+                ) : hasTime(constraint.constraints) ? (
+                  <p className="text-xs text-muted-foreground">Esther asks for the deadline date in a moment.</p>
+                ) : null}
+              </fieldset>
               <fieldset className="flex flex-col gap-2 rounded-xl border border-border/70 p-3">
                 <legend className="px-1 text-sm font-medium">
                   {"Deal-breakers "}
                   <span className="font-normal text-muted-foreground">(optional) — what the client won&apos;t move on</span>
                 </legend>
-                <DealBreakersFields value={dealBreakers} onChange={setDealBreakers} />
+                <DealBreakersFields
+                  value={dealBreakers}
+                  onChange={setDealBreakers}
+                  locked={lockedDealBreakers(constraint.constraints)}
+                />
                 {dealIncomplete ? (
                   <p className="text-xs text-destructive">Fill in the amount or list for each one you ticked.</p>
                 ) : dealBreakers.picked.includes("deadline") ? (
@@ -456,7 +611,7 @@ export function EstherEstimateFlow({
                 ) : null}
               </fieldset>
               <p className="text-xs text-muted-foreground">
-                {"The document is sent to Anthropic's Claude to read it. Nothing is saved until Esther's estimate is ready."}
+                {"The document is sent to Anthropic's Claude to read it. Nothing is saved until Esther's estimate is ready, unless you choose Save and finish later."}
               </p>
               </>
               )}
@@ -482,8 +637,45 @@ export function EstherEstimateFlow({
               onBack={() => setStep("drop")}
               onBuild={() => void build()}
               onSaveLater={() => void saveLater()}
+              startAt={resume?.pending.at ?? null}
+              onStepChange={(at) => {
+                detailsAt.current = at;
+              }}
               startAtReview={tried}
               deadlineRequired={dealBreakers.picked.includes("deadline")}
+              blockedBy={[
+                ...(scopeBlocked ? ["Every requirement from the client (Scope is fixed)"] : []),
+                ...(reviewed ? [] : ["Confirm you've reviewed the risks and assumptions"]),
+              ]}
+              reviewNotice={
+                <>
+                {preRun ? (
+                  <RiskReviewPanel
+                    review={preRun}
+                    acknowledged={reviewed}
+                    onAcknowledge={(on) => setAck(on ? { key: reviewKey(preRun), at: new Date().toISOString() } : null)}
+                  />
+                ) : null}
+                {scopeBlocked ? (
+                  <div
+                    className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm sm:flex-row sm:items-center"
+                    data-testid="esther-scope-gate"
+                  >
+                    <p className="flex-1">
+                      {"The client's scope is fixed, so Esther can't draft until you have every requirement. Save and finish later, or confirm you have them all."}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setConstraintDraft((c) => ({ ...c, requirementsComplete: true }))}
+                    >
+                      Yes, we have them all now
+                    </Button>
+                  </div>
+                ) : null}
+                </>
+              }
             />
           ) : null}
 
@@ -495,6 +687,20 @@ export function EstherEstimateFlow({
                   <Button type="button" variant="outline" onClick={close}>
                     Cancel
                   </Button>
+                  {!needDocument && isSupabaseConfigured ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="gap-1.5 sm:mr-auto sm:order-first"
+                      disabled={saving || loadingFile || (!file && !pasted.trim() && !note.trim() && !constraint.constraints)}
+                      onClick={() => void saveLater()}
+                      data-testid="esther-save-later-drop"
+                      title="Saves the document, your note, the constraints and deal-breakers. Come back once you've gathered what's missing."
+                    >
+                      <Save className="size-4" aria-hidden />
+                      {saving ? "Saving…" : "Save and finish later"}
+                    </Button>
+                  ) : null}
                   {needDocument ? (
                     <Button type="button" className="gap-2" disabled={!hasDocument} onClick={() => void build()}>
                       <Sparkles className="size-4" aria-hidden />

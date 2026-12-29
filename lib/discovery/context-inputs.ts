@@ -29,7 +29,21 @@ export const CONTEXT_FIELDS = [
 type Q = Pick<ClientQuote, "context" | "discovery" | "platform">;
 
 /** The seven answers (not `assumptions`, which a guided quote keeps elsewhere). */
-export type ContextAnswers = Required<Omit<ProposalContext, "assumptions" | "esther" | "esther_pending" | "deal_breakers">>;
+export type ContextAnswers = Required<
+  Omit<
+    ProposalContext,
+    | "assumptions"
+    | "esther"
+    | "esther_pending"
+    | "deal_breakers"
+    | "constraint"
+    | "constraints"
+    | "requirements_complete"
+    | "constraint_priority"
+    | "constraint_changes"
+    | "phase2_lines"
+  >
+>;
 
 export function contextOf(quote: Q): ContextAnswers {
   const c = quote.context ?? {};

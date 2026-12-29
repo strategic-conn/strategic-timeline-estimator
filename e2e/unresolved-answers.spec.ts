@@ -106,7 +106,22 @@ test("Generate line items asks for the missing answers first", async ({ page }, 
     await expect(hosting).toHaveAttribute("data-state", "skipped");
 
     await page.getByRole("dialog").getByRole("button", { name: "Generate line items" }).click();
+
+    // Then the risks & assumptions, confirmed before anything is generated.
+    const risks = page.getByTestId("risk-review");
+    await expect(risks.getByTestId("risk-review-assumptions")).toContainText("Total Pages: 10");
+    await expect(risks.getByTestId("risk-review-risks")).toContainText('Skipped: "');
+    const generate = page.getByRole("dialog").getByRole("button", { name: "Generate line items" });
+    await expect(generate).toBeDisabled();
+    await risks.getByTestId("risk-review-ack").click();
+    await generate.click();
     await expect(page.getByText("Line items generated from scope")).toBeVisible();
+    await expect
+      .poll(async () => {
+        const r = await fetch(`${url}/rest/v1/proposals?id=eq.${id}&select=discovery`, { headers: h });
+        return (await r.json())[0]?.discovery?.review_ack?.risks?.length ?? 0;
+      })
+      .toBeGreaterThan(0);
 
     await page.getByRole("tab", { name: /^review/i }).click();
     await expect(page.locator('[data-check="unresolved"]')).toContainText("3 required answers assumed or skipped");
