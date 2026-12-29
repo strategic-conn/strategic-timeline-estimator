@@ -101,6 +101,7 @@ import type {
 } from "@/types/proposal.types";
 import { tourAnchor } from "@/lib/tours/ids";
 import { AppHelp } from "@/components/common/app-help";
+import { useFloor } from "@/hooks/useFeasibility";
 import { EstimateChooser } from "@/components/features/esther-estimate/EstimateChooser";
 import { EstherEstimateFlow } from "@/components/features/esther-estimate/EstherEstimateFlow";
 import {
@@ -185,8 +186,9 @@ export function ProposalsListClient() {
   const [newTitle, setNewTitle] = React.useState("");
   const [newClient, setNewClient] = React.useState("");
   // The project constraints (any of Time / Scope / Cost, or None) — required on every new estimate.
+  const floor = useFloor(createOpen);
   const [newConstraint, setNewConstraint] = React.useState<ConstraintDraft>(EMPTY_CONSTRAINT);
-  const constraintGaps = constraintMissing(newConstraint);
+  const constraintGaps = constraintMissing(newConstraint, floor);
   const [newPlatform, setNewPlatform] =
     React.useState<ProposalPlatform>(DEFAULT_PLATFORM);
   const [deleteTarget, setDeleteTarget] = React.useState<ClientQuote | null>(
@@ -777,7 +779,7 @@ export function ProposalsListClient() {
               <p className="-mt-1 text-xs text-muted-foreground">
                 Tick every one that applies. It decides who gets each task, and the estimate is checked against each one. Required.
               </p>
-              <ConstraintFields value={newConstraint} onChange={setNewConstraint} idPrefix="new-constraint" />
+              <ConstraintFields earliest={floor?.launch} value={newConstraint} onChange={setNewConstraint} idPrefix="new-constraint" />
             </div>
             <div className="grid gap-2">
               <span id="quote-mode-label" className="text-sm font-medium">

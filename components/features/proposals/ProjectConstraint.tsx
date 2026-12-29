@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { RoughFigure } from "@/lib/estimator/feasibility";
 import { Textarea } from "@/components/ui/textarea";
 import { DeadlineInput } from "@/components/features/proposals/DeadlineInput";
 import { STRATEGY_OPTIONS } from "@/components/features/proposals/SchedulePlanCard";
@@ -75,7 +76,9 @@ export const EMPTY_CONSTRAINT: ConstraintDraft = {
   strategy: null,
 };
 
-export const constraintMissing = (d: ConstraintDraft) => constraintAnswersMissing(d, todayIso());
+/** `floor`: the smallest job's launch and price (`useFloor`) — nothing below it can be met. */
+export const constraintMissing = (d: ConstraintDraft, floor?: RoughFigure | null) =>
+  constraintAnswersMissing(d, todayIso(), floor);
 
 function Choice({
   on,
@@ -167,6 +170,7 @@ export function ConstraintFields({
   disabled,
   idPrefix = "constraint",
   hideBudget = false,
+  earliest,
 }: {
   value: ConstraintDraft;
   onChange: (next: ConstraintDraft) => void;
@@ -174,6 +178,8 @@ export function ConstraintFields({
   idPrefix?: string;
   /** Esther's first screen asks the budget on the (locked) Budget cap deal-breaker. */
   hideBudget?: boolean;
+  /** New estimates only: the earliest launch any job could have. */
+  earliest?: string | null;
 }) {
   const list = value.constraints;
   const set = (patch: Partial<ConstraintDraft>) => onChange({ ...value, ...patch });
@@ -216,6 +222,7 @@ export function ConstraintFields({
             className="h-8 w-44"
             value={value.deadline}
             disabled={disabled}
+            earliest={earliest}
             onChange={(deadline) => set({ deadline })}
           />
         </div>

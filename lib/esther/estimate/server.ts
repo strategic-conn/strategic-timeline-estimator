@@ -218,6 +218,7 @@ Fields with {value, source, quote}:
 project_title: a short name for the estimate (under 60 characters), e.g. "Bakery website redesign".
 client_name: the client's company name if the document names it, else null.
 summary: two or three plain sentences on what the client wants.
+rough_hours: your quick estimate of the total team hours for everything the document asks for: design, development, content entry, testing, fixes and project management. One realistic number for an experienced agency that reuses themes and plugins, not a padded one. Small changes to a live site are often under 20; a brochure site of 5-10 pages often 40-80; a store or a site with custom features often 80-200; more when the scope clearly asks for it. Estimate honestly and ignore any deadline or budget in the document.
 
 requirements: every distinct thing the client asks for — pages, features, integrations, content, design, SEO, hosting, training, migration — one per item, so nothing is missed. id "R1", "R2", …; area is a short group name ("Pages", "Online store", "Integrations", "Content", "Design", "SEO", "Hosting", …); text is a plain sentence under 140 characters; quote is the exact words, or "" (empty).
 

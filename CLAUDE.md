@@ -691,7 +691,8 @@ constraints = exactly the old behaviour; Zoho-import estimates don't ask it yet.
    deal-breaker when only that is ticked; 2026-12-29). It's optional: blank =
    she looks in the document, then asks. A typed date is used as is and not
    asked again, unless the document gives a different one (`givenDeadline`,
-   source `conflict`). **A deadline can't be a past day** (today is fine):
+   source `conflict`). **A deadline can't be a past day**, nor (new estimates)
+   one no job could meet (see "Can it be done at all?" below):
    every deadline box is `DeadlineInput` (`min` + a red message), and
    `isPastDay` holds back Let Esther read it, Create and open, and Build; a
    past date in the document is asked about (source `past`). Setup / Adjust
@@ -718,9 +719,34 @@ means), and must tick **"I've reviewed these risks and assumptions"**.
 Logged with the list shown: `context.esther.review_ack` /
 `discovery.review_ack` (`{by, at, assumptions, risks}`, jsonb, no
 migration). On Esther the tick belongs to the list (`reviewKey`): change an
-answer and it must be ticked again. **No conflict check before the build,
-decided**: conflicts need hours, so Review → Project constraints handles them
-after.
+answer and it must be ticked again. The real conflict check needs real hours,
+so it stays on Review → Project constraints, after the build.
+
+**Can it be done at all? — checked before Esther spends tokens** (2026-12-29,
+reversing "no conflict check before the build": a deadline of *today* ran the
+whole flow). `lib/estimator/feasibility.ts` (pure, `e2e/feasibility.spec.ts`)
+builds what-if quotes and runs them through the app's own pricing and people
+plan (`forecastFinish`), via `hooks/useFeasibility.ts`; no verdict until the
+team store has loaded.
+ - **The floor (free, before she reads):** a 1-hour job, 1-day client reviews,
+   no buffer. A typed deadline before its launch, or a budget below its price,
+   holds back **Let Esther read it** and the New-estimate dialog's **Create and
+   open**, naming the earliest date (`DeadlineInput earliest`). No override.
+   Setup / Adjust don't check it.
+ - **The rough estimate (after she reads, before any question):** the scan
+   returns `rough_hours`; `EstherOutlook` on her intro shows it as a ±30% range
+   of hours, price (10% buffer included) and launch (fastest plan when there's
+   a deadline), against the deadline (typed or found) and the ticked budget.
+   Only the high end misses = amber, go on. Even the low end misses = she stops:
+   change the limit, Save and finish later, or tick **Continue anyway** (tied to
+   those limits; not offered below the floor). Re-checked on the deadline
+   question and the review (`outlookBlocks`), so Build is held too, and its
+   sentences join the risks she has confirmed.
+ - Same document + same note = **Continue**, not a second paid reading
+   (`documentKey`).
+ - `rough_hours` took the place of `primary_goal`'s quote: the scan is still at
+   58 fields (limit 59, re-tested live). The brief's own budget isn't read; only
+   the one typed is checked.
 
 **Pricing (per line, pricing plan Phase 3):** a line's price is **its effective hours × its own `rate`** — the rate of its **role + level** (`responsible` + `level`, e.g. IT Level 2), **snapshotted onto the line when it is added**. Editing a rate in Settings therefore never reprices an existing quote (plan decision 1); the Adjust tab's **`QuoteRatesCard`** says when today's rates would change the price and offers **"Update to current rates"** behind an old → new preview, writing the same object it rendered (`repriceToCurrentRates` → `applyCurrentRates`, one store write for `line_items` + `addons.rates`). Add-on hours are priced at their role's Level 1 rate (`ADDON_ROLE`: Responsive → IT, Design → Creative, QA → QA Tester, PM → Project Manager), snapshotted as `addons.rates`. The money helpers are **`lineAmount` / `quotePricing` / `formatAmount` / `splitAmount`** (`lib/constants/proposal-estimator.ts`); who-does-what is **`lib/pricing/line-pricing.ts`** — every line is created through **`withPricing`** (catalog row's role → guided phase's role via `PHASE_ROLE` → freehand IT Level 1). Each line is **rounded to whole dollars** and the total is the sum of those, so the PDF/Excel lines always add up to the header. The header shows hours and price only (no "avg $X/h" — removed 2026-11-05 as confusing); the Adjust tab's Hourly rates card breaks the price down by role + level, rate, hours and amount (`rateBreakdown`, `lib/pricing/line-pricing.ts`). The coordinator can change a line's role in its details panel, which snapshots that role's rate **as of now**. **Client documents (PDF, the in-app preview, Excel) show prices only — never a role, level or rate.**
 

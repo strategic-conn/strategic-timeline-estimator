@@ -175,6 +175,9 @@ type AnswerSource = Source | "given" | "conflict" | "past";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The client's words, for the fields that carry them. */
+const quoteOf = (f: object): string | null => ("quote" in f ? String(f.quote) : null);
+
 /** Where Esther got (or didn't get) this answer, in her own words. */
 function SourceLine({ source, quote }: { source: AnswerSource | "question"; quote?: string | null }) {
   if (source === "question") return null;
@@ -316,6 +319,8 @@ export function EstherDetails({
   reviewNotice,
   startAt,
   onStepChange,
+  outlook,
+  outlookBlocks = false,
 }: {
   scan: ScanResult;
   fileName: string;
@@ -342,6 +347,10 @@ export function EstherDetails({
   startAt?: string | null;
   /** The step on screen, so "Save and finish later" can come back to it. */
   onStepChange?: (at: string) => void;
+  /** Her rough estimate against the deadline and budget (`EstherOutlook`). */
+  outlook?: React.ReactNode;
+  /** It can't fit: she stops until the limit changes or it's knowingly accepted. */
+  outlookBlocks?: boolean;
 }) {
   const set = <K extends keyof DetailsDraft>(k: K, v: DetailsDraft[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
@@ -438,9 +447,10 @@ export function EstherDetails({
       case "regulated_industry":
         return draft.regulated_industry === false || (draft.regulated_industry === true && Boolean(draft.regulated_type));
       case "hard_deadline":
-        return draft.hard_deadline !== null && !isPastDay(draft.hard_deadline);
-      case "primary_goal":
+        return draft.hard_deadline !== null && !isPastDay(draft.hard_deadline) && !outlookBlocks;
       case "intro":
+        return !outlookBlocks;
+      case "primary_goal":
       case "review":
         return true;
       default:
@@ -638,8 +648,11 @@ export function EstherDetails({
             </ul>
           </details>
         </Bubble>
-        <Bubble>
-          {`I found ${found} of the project details in it. I have ${questions.length} quick question${questions.length === 1 ? "" : "s"} for you — then I'll draft the estimate.`}
+        {outlook}
+        <Bubble mood={outlookBlocks ? "sorry" : "idle"}>
+          {outlookBlocks
+            ? "I stopped here so we don't spend more on something that can't work. Change the limit above, or tell me to continue."
+            : `I found ${found} of the project details in it. I have ${questions.length} quick question${questions.length === 1 ? "" : "s"} for you — then I'll draft the estimate.`}
         </Bubble>
       </div>
     );
@@ -813,14 +826,15 @@ export function EstherDetails({
                 : k === "regulated_industry"
                   ? scan.regulated_industry.quote || scan.regulated_type.quote
                   : sourceOf[k] === "conflict"
-                    ? scan[k].quote || fmtDate(scan.hard_deadline.value ?? "")
+                    ? quoteOf(scan[k]) || fmtDate(scan.hard_deadline.value ?? "")
                     : sourceOf[k] === "given"
                       ? null
-                      : scan[k].quote
+                      : quoteOf(scan[k])
             }
           />
         </Bubble>
         <div className="flex flex-col gap-2 sm:pl-12">{field(k)}</div>
+        {k === "hard_deadline" && outlookBlocks ? outlook : null}
       </div>
     );
   }
@@ -855,6 +869,7 @@ export function EstherDetails({
         <div key={at} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
           {body}
         </div>
+        {at === "review" && outlookBlocks ? outlook : null}
         {at === "review" && reviewNotice ? reviewNotice : null}
         {/* Enter submits from a text box. */}
         <button type="submit" className="hidden" tabIndex={-1} aria-hidden />
@@ -866,7 +881,7 @@ export function EstherDetails({
             {missing.length ? `Still to answer: ${missing.join(", ")}` : "All set. Esther will draft the line items next."}
           </p>
         ) : null}
-        {onSaveLater && at !== "intro" ? (
+        {onSaveLater && (at !== "intro" || outlookBlocks) ? (
           <Button
             type="button"
             variant="ghost"

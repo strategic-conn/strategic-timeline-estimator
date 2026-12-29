@@ -48,6 +48,7 @@ import {
 import {
   constraintAnswersMissing,
   constraintsOf,
+  constraintStrategy,
   dealBreakersFor,
   hasScope,
   hasTime,
@@ -58,6 +59,9 @@ import type { DealBreakers } from "@/lib/estimator/deal-breakers";
 
 import { EstherDetails, initialDraft, toConfirmed, type DetailsDraft } from "./EstherDetails";
 import { EstherMagic } from "./EstherMagic";
+import { EstherOutlook } from "./EstherOutlook";
+import { useFloor, useOutlook } from "@/hooks/useFeasibility";
+import { checkFeasibility, tooLowText } from "@/lib/estimator/feasibility";
 import { loadEstherDocument, removeEstherDocument, storeEstherDocument } from "@/lib/esther/estimate/documents";
 import { RiskReviewPanel } from "@/components/features/proposals/RiskReview";
 import { estherPreRunReview, reviewKey } from "@/lib/estimator/pre-run-review";
@@ -98,6 +102,10 @@ async function post<T>(url: string, body: FormData, signal: AbortSignal): Promis
   return data as T;
 }
 
+/** What she read: the same document and note never need a second (paid) reading. */
+const documentKey = (file: File | null, pasted: string | null, note: string) =>
+  JSON.stringify([pasted ?? (file ? [file.name, file.size] : null), note]);
+
 type Pending = NonNullable<ProposalContext["esther_pending"]>;
 
 function DeadlineHint({ given }: { given: boolean }) {
@@ -135,6 +143,10 @@ export function EstherEstimateFlow({
   const detailsAt = React.useRef<string | null>(resume?.pending.at ?? null);
   /** The client's file kept privately for this waiting estimate (0057). */
   const storedPath = React.useRef<string | null>(resume?.pending.file_path ?? null);
+  const [note, setNote] = React.useState(resume?.pending.note ?? "");
+  const [readKey, setReadKey] = React.useState<string | null>(
+    resume?.pending.scan && resume.pending.pasted ? documentKey(null, resume.pending.pasted, resume.pending.note ?? "") : null,
+  );
   const [loadingFile, setLoadingFile] = React.useState(Boolean(resume?.pending.file_path));
   React.useEffect(() => {
     const path = resume?.pending.file_path;
@@ -142,7 +154,10 @@ export function EstherEstimateFlow({
     let live = true;
     void loadEstherDocument(path, resume.pending.file_name).then((f) => {
       if (!live) return;
-      if (f) setFile(f);
+      if (f) {
+        setFile(f);
+        if (resume.pending.scan) setReadKey(documentKey(f, null, resume.pending.note ?? ""));
+      }
       else storedPath.current = null; // gone: it's dropped again before Build
       setLoadingFile(false);
     });
@@ -152,7 +167,6 @@ export function EstherEstimateFlow({
     // Once, when the waiting estimate opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [note, setNote] = React.useState(resume?.pending.note ?? "");
   const [dealBreakers, setDealBreakers] = React.useState<DealBreakers>(resume?.pending.deal_breakers ?? { picked: [] });
   // The project constraints — required, like the New-estimate dialog's. The
   // budget is asked on the (locked) Budget cap deal-breaker, so it's asked once.
@@ -187,10 +201,40 @@ export function EstherEstimateFlow({
     : null;
   const [dragging, setDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [scan, setScan] = React.useState<ScanResult | null>(resume?.pending.scan ?? null);
+  const [scan, setScan] = React.useState<ScanResult | null>(
+    // A reading saved before the rough estimate existed has no figure: 0 = unknown.
+    resume?.pending.scan ? { ...resume.pending.scan, rough_hours: resume.pending.scan.rough_hours ?? 0 } : null,
+  );
   const [fileName, setFileName] = React.useState(resume?.pending.file_name ?? "");
   const [draft, setDraft] = React.useState<DetailsDraft | null>(
     resume?.pending.draft ? { ...resume.pending.draft, skipped: resume.pending.draft.skipped ?? [] } : null,
+  );
+  // Can it be done at all? Before she reads: against the smallest job there is
+  // (free). After: against her rough estimate, before she asks anything.
+  const floor = useFloor(open);
+  const budgetCap = dealBreakers.picked.includes("budget") ? (dealBreakers.budget_cap ?? null) : null;
+  const tooSoon = Boolean(givenDeadline && floor?.launch && givenDeadline < floor.launch);
+  const tooLow = Boolean(budgetCap && floor && budgetCap < floor.price);
+  // A deadline already past is asked about in the conversation, not judged here.
+  const deadline = draft?.hard_deadline && !isPastDay(draft.hard_deadline) ? draft.hard_deadline : null;
+  const outlook = useOutlook(
+    scan && draft
+      ? {
+          roughHours: scan.rough_hours,
+          platform: draft.platform ?? DEFAULT_PLATFORM,
+          // Against a deadline, judge the fastest plan there is.
+          strategy: deadline ? "quick" : (constraintStrategy(constraint.constraints) ?? constraint.strategy ?? "efficient"),
+          start: draft.start_date,
+          reviewDays: draft.review_days,
+        }
+      : null,
+  );
+  const outlookCheck = outlook ? checkFeasibility(outlook, { deadline, budget: budgetCap }) : null;
+  // "Continue anyway" belongs to these limits: change one and it's asked again.
+  const limitsKey = `${deadline}|${budgetCap}`;
+  const [acceptedLimits, setAcceptedLimits] = React.useState<string | null>(null);
+  const outlookBlocks = Boolean(
+    outlookCheck?.blocks && (outlookCheck.impossible || acceptedLimits !== limitsKey),
   );
   // Risks & assumptions, confirmed before she drafts (it costs tokens). The
   // confirmation belongs to the list it was given for: change an answer and
@@ -207,6 +251,7 @@ export function EstherEstimateFlow({
           },
           constraints: constraint.constraints,
           budget: dealBreakers.budget_cap ?? null,
+          outlook: outlookCheck?.messages,
         })
       : null;
   const [ack, setAck] = React.useState<{ key: string; at: string } | null>(null);
@@ -230,6 +275,8 @@ export function EstherEstimateFlow({
     setError(null);
     setScan(null);
     setDraft(null);
+    setReadKey(null);
+    setAcceptedLimits(null);
     setZoho(null);
     setTried(false);
   };
@@ -272,9 +319,19 @@ export function EstherEstimateFlow({
   const canRead =
     (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete &&
     constraintGaps.length === 0 &&
-    typedDeadline === givenDeadline;
+    typedDeadline === givenDeadline &&
+    !tooSoon &&
+    !tooLow;
+  const currentKey = documentKey(file, pasteMode ? pasted : null, note);
+  const alreadyRead = Boolean(scan && draft && readKey === currentKey);
 
   const read = async () => {
+    if (alreadyRead) {
+      // Same document, same note: go on with the reading she already has.
+      if (givenDeadline) setDraft((d) => (d ? { ...d, hard_deadline: givenDeadline } : d));
+      setStep("details");
+      return;
+    }
     const ctl = new AbortController();
     abortRef.current = ctl;
     setError(null);
@@ -287,6 +344,8 @@ export function EstherEstimateFlow({
       setFileName(res.fileName);
       const first = initialDraft(res.scan);
       setDraft(givenDeadline ? { ...first, hard_deadline: givenDeadline } : first);
+      setReadKey(currentKey);
+      setAcceptedLimits(null);
       setTried(false);
       setStep("details");
     } catch (e) {
@@ -607,6 +666,7 @@ export function EstherEstimateFlow({
                   onChange={setConstraint}
                   idPrefix="esther-constraint"
                   hideBudget
+                  earliest={floor?.launch}
                 />
                 {constraintGaps.length ? (
                   <p className="text-xs text-muted-foreground">{`Still needed: ${constraintGaps.join(", ")}.`}</p>
@@ -629,12 +689,17 @@ export function EstherEstimateFlow({
                       ? undefined
                       : {
                           value: constraint.deadline,
+                          earliest: floor?.launch,
                           onChange: (iso) => setConstraintDraft((c) => ({ ...c, deadline: iso })),
                         }
                   }
                 />
                 {dealIncomplete ? (
                   <p className="text-xs text-destructive">Fill in the amount or list for each one you ticked.</p>
+                ) : tooLow ? (
+                  <p role="alert" className="text-xs text-destructive" data-testid="budget-too-low">
+                    {tooLowText(budgetCap!, floor!.price)}
+                  </p>
                 ) : dealBreakers.picked.includes("deadline") && !hasTime(constraint.constraints) ? (
                   <DeadlineHint given={Boolean(typedDeadline)} />
                 ) : null}
@@ -673,7 +738,25 @@ export function EstherEstimateFlow({
               startAtReview={tried}
               givenDeadline={givenDeadline}
               deadlineRequired={dealBreakers.picked.includes("deadline")}
+              outlookBlocks={outlookBlocks}
+              outlook={
+                outlook && outlookCheck ? (
+                  <EstherOutlook
+                    outlook={outlook}
+                    check={outlookCheck}
+                    deadlineFixed={hasTime(constraint.constraints) || dealBreakers.picked.includes("deadline")}
+                    accepted={acceptedLimits === limitsKey}
+                    onAccept={(on) => setAcceptedLimits(on ? limitsKey : null)}
+                    onDeadline={(iso) => {
+                      setDraft((d) => (d ? { ...d, hard_deadline: iso } : d));
+                      setConstraintDraft((c) => ({ ...c, deadline: iso }));
+                    }}
+                    onBudget={(n) => setDealBreakers((db) => ({ ...db, budget_cap: n }))}
+                  />
+                ) : null
+              }
               blockedBy={[
+                ...(outlookBlocks ? ["A deadline and budget the project can fit"] : []),
                 ...(scopeBlocked ? ["Every requirement from the client (Scope is fixed)"] : []),
                 ...(reviewed ? [] : ["Confirm you've reviewed the risks and assumptions"]),
               ]}
@@ -739,7 +822,7 @@ export function EstherEstimateFlow({
                   ) : (
                     <Button type="button" className="gap-2" disabled={!canRead} onClick={() => void read()}>
                       <Sparkles className="size-4" aria-hidden />
-                      Let Esther read it
+                      {alreadyRead ? "Continue" : "Let Esther read it"}
                     </Button>
                   )}
                 </>

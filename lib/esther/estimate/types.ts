@@ -63,8 +63,11 @@ export const scanResultSchema = z.object({
   project_title: z.string(),
   client_name: z.string().nullable(),
   summary: z.string(),
+  /** Total team hours, roughly: checked against the deadline and budget before she asks anything. */
+  rough_hours: z.number(),
   platform: sourced(z.enum(ESTHER_PLATFORMS).nullable()),
-  primary_goal: sourced(z.enum(ESTHER_GOALS).nullable()),
+  // No quote: a goal is her reading of the brief, and the scan is at its size limit.
+  primary_goal: sourcedPlain(z.enum(ESTHER_GOALS).nullable()),
   starting_point: sourced(z.enum(STARTING_POINTS).nullable()),
   current_url: sourcedPlain(z.string().nullable()),
   regulated_industry: sourced(z.boolean().nullable()),

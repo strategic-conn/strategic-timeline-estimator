@@ -285,12 +285,16 @@ export function constraintAnswersMissing(a: {
   budget: number | null;
   requirementsComplete: boolean | null;
   strategy: ScheduleStrategy | null;
-}, today = ""): string[] {
+}, today = "", floor?: { launch: string | null; price: number } | null): string[] {
   if (!a.constraints) return ["the project's constraints"];
   const out: string[] = [];
   if (hasTime(a.constraints) && !/^\d{4}-\d{2}-\d{2}$/.test(a.deadline)) out.push("the client's deadline");
   else if (hasTime(a.constraints) && a.deadline < today) out.push("a deadline that hasn't passed");
+  else if (hasTime(a.constraints) && floor?.launch && a.deadline < floor.launch)
+    out.push(`a deadline that can be met (${shortDay(floor.launch)} at the earliest)`);
   if (hasCost(a.constraints) && !(a.budget && a.budget > 0)) out.push("the client's budget");
+  else if (hasCost(a.constraints) && floor && a.budget! < floor.price)
+    out.push(`a budget that covers the smallest job ($${floor.price.toLocaleString("en-US")})`);
   if (hasScope(a.constraints) && a.requirementsComplete === null) out.push("whether you have all the requirements");
   if (!a.constraints.length && !a.strategy) out.push("Best-fit or Fastest");
   return out;

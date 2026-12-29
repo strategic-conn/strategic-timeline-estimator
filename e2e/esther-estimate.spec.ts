@@ -1,3 +1,4 @@
+import { todayIso } from "../lib/utils/relative-dates";
 import { expect, test, type Page } from "@playwright/test";
 
 import { apiSchema } from "../lib/esther/estimate/api-schema";
@@ -45,6 +46,7 @@ const SCAN: ScanResult = {
   project_title: `${E2E_PREFIX} Esther bakery site`,
   client_name: "Sunrise Bakery",
   summary: "A small bakery wants a new website with an online order form and a menu page.",
+  rough_hours: 60,
   platform: sourced("wordpress", "document", "we use WordPress today"),
   primary_goal: sourced("lead_gen", "guess"),
   starting_point: sourced("replace", "document", "replace our old site"),
@@ -710,15 +712,21 @@ for (const c of [
     await expect(deadline).toHaveCount(1);
     await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
     await expect(deadline).toHaveCount(1);
-    // A past day is refused, typed or picked; today is the first one offered.
+    // A past day is refused, and so is one no job could meet (today).
     const read = flow.getByRole("button", { name: /let esther read it/i });
     await expect(read).toBeEnabled();
     await deadline.fill("2020-01-15");
     await expect(flow.getByTestId("deadline-past")).toBeVisible();
     await expect(read).toBeDisabled();
     await expect(deadline).toHaveAttribute("min", /^\d{4}-\d{2}-\d{2}$/);
-    await deadline.fill((await deadline.getAttribute("min"))!);
+    await deadline.fill(todayIso());
     await expect(flow.getByTestId("deadline-past")).toHaveCount(0);
+    await expect(flow.getByTestId("deadline-too-soon")).toContainText("the earliest possible launch is");
+    await expect(read).toBeDisabled();
+    // The first day the calendar offers is the first one that works.
+    const earliest = (await deadline.getAttribute("min"))!;
+    expect(earliest > todayIso()).toBe(true);
+    await deadline.fill(earliest);
     await expect(read).toBeEnabled();
     await deadline.fill("2035-03-15");
     await read.click();
@@ -744,4 +752,61 @@ test("Esther: a deadline in the document that has passed is asked again", async 
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
   await flow.getByRole("button", { name: /let esther read it/i }).click();
   await expect(flow.getByText("I have 9 quick questions")).toBeVisible({ timeout: 15_000 });
+});
+
+test("Esther: a deadline and budget her rough estimate can't fit stop her before the questions", async ({ page }) => {
+  await mockEsther(page);
+  let scans = 0;
+  await page.route("**/api/esther/scan", (r) => {
+    scans++;
+    return r.fulfill({ json: { scan: { ...SCAN, rough_hours: 400 }, fileName: "Pasted scope" } });
+  });
+  await page.goto("/proposals");
+  await waitForApp(page);
+  await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+  await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+  const flow = page.getByTestId("esther-flow");
+  await flow.getByRole("button", { name: /paste/i }).first().click();
+  await flow.getByRole("textbox").first().fill("Sunrise Bakery wants a new WordPress site with cake orders online.");
+  const constraint = flow.getByTestId("esther-constraint");
+  await constraint.getByRole("checkbox", { name: /^time/i }).click();
+  await constraint.getByRole("checkbox", { name: /^cost/i }).click();
+  const read = flow.getByRole("button", { name: /let esther read it/i });
+  const deadline = flow.getByLabel("Client's deadline");
+  const budget = flow.getByLabel("Budget cap in dollars");
+  // Free, before anything is sent: a budget below the smallest job.
+  await budget.fill("20");
+  await expect(flow.getByTestId("budget-too-low")).toBeVisible();
+  await expect(read).toBeDisabled();
+  await budget.fill("2000");
+  const earliest = (await deadline.getAttribute("min"))!;
+  await deadline.fill(earliest);
+  await read.click();
+
+  // Her rough estimate, and she stops.
+  const card = flow.getByTestId("esther-outlook");
+  await expect(card).toHaveAttribute("data-blocks", "true", { timeout: 15_000 });
+  await expect(card).toContainText("280 – 520 hours");
+  await expect(card).toContainText("It can't be live by");
+  await expect(card).toContainText("It doesn't fit the $2,000 budget");
+  const go = flow.getByRole("button", { name: /let's go/i });
+  await expect(go).toBeDisabled();
+  await expect(flow.getByRole("button", { name: /save and finish later/i })).toBeVisible();
+
+  // Knowingly going on is allowed; changing a limit asks again.
+  await card.getByTestId("esther-outlook-accept").click();
+  await expect(go).toBeEnabled();
+  await card.getByRole("button", { name: /^use \$/i }).click();
+  await expect(card).not.toContainText("budget.");
+  await expect(go).toBeDisabled();
+  await card.getByRole("button", { name: /^Use [A-Z][a-z]{2} \d/ }).click();
+  await expect(card).toHaveAttribute("data-blocks", "false");
+  await expect(card).toContainText("Fits the deadline and the budget so far.");
+  await expect(go).toBeEnabled();
+
+  // Back to the first screen and on again: the same document isn't read (paid for) twice.
+  await flow.getByRole("button", { name: /^back$/i }).click();
+  await flow.getByRole("button", { name: /^continue$/i }).click();
+  await expect(card).toBeVisible();
+  expect(scans).toBe(1);
 });

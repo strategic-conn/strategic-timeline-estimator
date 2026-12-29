@@ -16,8 +16,9 @@ import type { DiscoveryProject, RiskFlag } from "@/types/discovery.types";
  * (`ReviewAck`: who, when, and the list they saw). Pure:
  * `e2e/pre-run-review.spec.ts`.
  *
- * No conflict check here, on purpose: a conflict needs hours, and hours only
- * exist after the build (Review → Project constraints handles it then).
+ * Esther's list also carries what her rough estimate says about the deadline and
+ * budget (`lib/estimator/feasibility.ts`). The real check needs real hours:
+ * Review → Project constraints, after the build.
  */
 
 export interface PreRunReview {
@@ -103,6 +104,8 @@ export interface EstherReviewInput {
   labels: Partial<Record<"platform" | "starting_point", string>>;
   constraints: ConstraintKey[] | null;
   budget?: number | null;
+  /** Where the rough estimate misses, or barely meets, the deadline or budget. */
+  outlook?: string[];
 }
 
 const GUESS_LABEL: Record<string, string> = {
@@ -151,6 +154,7 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
     );
   }
 
+  risks.push(...(i.outlook ?? []).map((m) => `Rough estimate: ${m}`));
   if (scan.requirements.length < 3)
     risks.push(
       `The document lists only ${scan.requirements.length} requirement${scan.requirements.length === 1 ? "" : "s"}, so the estimate may miss work the client expects.`,

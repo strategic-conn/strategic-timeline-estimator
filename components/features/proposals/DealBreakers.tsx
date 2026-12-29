@@ -41,7 +41,7 @@ export function DealBreakersFields({
   onChange: (next: DealBreakers) => void;
   statuses?: DealBreakerStatus[];
   /** The client's deadline, edited right here (left out where Time already asks for it). */
-  deadline?: { value: string; onChange: (iso: string) => void };
+  deadline?: { value: string; onChange: (iso: string) => void; earliest?: string | null };
   disabled?: boolean;
   /** Ticked by the project constraint and not untickable here. */
   locked?: DealBreakerKey[];
@@ -85,6 +85,7 @@ export function DealBreakersFields({
                     className="h-8 w-44"
                     value={deadline.value}
                     disabled={disabled}
+                    earliest={deadline.earliest}
                     onChange={deadline.onChange}
                   />
                 ) : null}
