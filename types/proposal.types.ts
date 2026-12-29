@@ -331,6 +331,8 @@ export interface ProposalContext {
     deal_breakers: import("@/lib/estimator/deal-breakers").DealBreakers;
     /** The project constraint picked on Esther's first screen. */
     constraint?: import("@/lib/esther/estimate/types").ConfirmedAnswers["constraint"];
+    /** The deadline typed on Esther's first screen ("" / missing = not given). */
+    deadline?: string;
     note: string;
     file_name: string;
     saved_at: string;

@@ -649,6 +649,7 @@ test("Esther: save and finish later works on the first screen and reopens it as 
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^scope/i }).click();
   await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i }).click();
+  await flow.getByLabel("Client's deadline").fill("2027-03-15");
   await flow.getByRole("button", { name: /paste/i }).first().click();
   const text = `${E2E_PREFIX} first-screen brief: a five-page site for a florist.`;
   await flow.getByRole("textbox").first().fill(text);
@@ -675,6 +676,7 @@ test("Esther: save and finish later works on the first screen and reopens it as 
     const reopened = page.getByTestId("esther-flow");
     await expect(reopened.getByRole("textbox").first()).toHaveValue(text);
     await expect(reopened.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i })).toBeChecked();
+    await expect(reopened.getByLabel("Client's deadline")).toHaveValue("2027-03-15");
     await expect(reopened.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i })).toBeChecked();
   } finally {
     for (const id of ids) {
@@ -685,3 +687,32 @@ test("Esther: save and finish later works on the first screen and reopens it as 
     }
   }
 });
+
+for (const c of [
+  { name: "is used and not asked again", doc: sourced(null), asked: false },
+  { name: "is asked about when the document gives another date", doc: sourced("2027-04-01", "document", "live by April 1"), asked: true },
+]) {
+  test(`Esther: a deadline typed on the first screen ${c.name}`, async ({ page }) => {
+    await mockEsther(page);
+    await page.route("**/api/esther/scan", (r) =>
+      r.fulfill({ json: { scan: { ...SCAN, hard_deadline: c.doc }, fileName: "Pasted scope" } }),
+    );
+    await page.goto("/proposals");
+    await waitForApp(page);
+    await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+    await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+    const flow = page.getByTestId("esther-flow");
+    await flow.getByRole("button", { name: /paste/i }).first().click();
+    await flow.getByRole("textbox").first().fill("Sunrise Bakery wants a new WordPress site with cake orders online.");
+    const deadline = flow.getByLabel("Client's deadline");
+    // On its own the Deadline deal-breaker asks for it; with Time ticked, Time does. Once either way.
+    await flow.locator("#deal-breaker-deadline").click();
+    await expect(deadline).toHaveCount(1);
+    await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^time/i }).click();
+    await expect(deadline).toHaveCount(1);
+    await deadline.fill("2027-03-15");
+    await flow.getByRole("button", { name: /let esther read it/i }).click();
+    // name, client, start, review, blackout, regulated, goal, Q1 (+ the deadline when they disagree)
+    await expect(flow.getByText(`I have ${c.asked ? 9 : 8} quick questions`)).toBeVisible({ timeout: 15_000 });
+  });
+}

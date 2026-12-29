@@ -39,7 +39,7 @@ export function DealBreakersFields({
   value: DealBreakers | null | undefined;
   onChange: (next: DealBreakers) => void;
   statuses?: DealBreakerStatus[];
-  /** Setup: the client's deadline, edited right here. Esther asks for it later. */
+  /** The client's deadline, edited right here (left out where Time already asks for it). */
   deadline?: { value: string; onChange: (iso: string) => void };
   disabled?: boolean;
   /** Ticked by the project constraint and not untickable here. */

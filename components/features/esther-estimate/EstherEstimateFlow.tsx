@@ -99,6 +99,14 @@ async function post<T>(url: string, body: FormData, signal: AbortSignal): Promis
 
 type Pending = NonNullable<ProposalContext["esther_pending"]>;
 
+function DeadlineHint({ given }: { given: boolean }) {
+  return given ? null : (
+    <p className="text-xs text-muted-foreground">
+      {"Don't have the date yet? Leave it blank. Esther looks for it in the document, then asks you."}
+    </p>
+  );
+}
+
 export function EstherEstimateFlow({
   open,
   onOpenChange,
@@ -146,20 +154,28 @@ export function EstherEstimateFlow({
   const [note, setNote] = React.useState(resume?.pending.note ?? "");
   const [dealBreakers, setDealBreakers] = React.useState<DealBreakers>(resume?.pending.deal_breakers ?? { picked: [] });
   // The project constraints — required, like the New-estimate dialog's. The
-  // deadline is asked in her conversation and the budget on the (locked)
-  // Budget cap deal-breaker, so each is asked once.
+  // budget is asked on the (locked) Budget cap deal-breaker, so it's asked once.
   const [constraint, setConstraintDraft] = React.useState<ConstraintDraft>(() => {
     const c = resume?.pending.constraint as { keys?: ConstraintKey[]; value?: string; requirements_complete: boolean | null; strategy: ConstraintDraft["strategy"] } | null | undefined;
-    if (!c) return EMPTY_CONSTRAINT;
+    const deadline = resume?.pending.deadline ?? "";
+    if (!c) return { ...EMPTY_CONSTRAINT, deadline };
     // A "finish later" saved by the first cut carries a single `value`.
     const keys = c.keys ?? constraintsOf({ context: { constraint: (c.value ?? null) as never } }) ?? null;
-    return { ...EMPTY_CONSTRAINT, constraints: keys, requirementsComplete: c.requirements_complete, strategy: c.strategy };
+    return { ...EMPTY_CONSTRAINT, deadline, constraints: keys, requirementsComplete: c.requirements_complete, strategy: c.strategy };
   });
   const setConstraint = (next: ConstraintDraft) => {
     setConstraintDraft(next);
     setDealBreakers((db) => dealBreakersFor(db, next.constraints));
   };
-  // Deadline + budget are checked elsewhere (her conversation; the deal-breaker's amount).
+  // The deadline typed here: used as is, so she doesn't ask for it again (unless
+  // the document gives another date). Optional: left blank, she looks for it in
+  // the document and asks. Half-typed years ("0002-…") don't count.
+  const givenDeadline =
+    (hasTime(constraint.constraints) || dealBreakers.picked.includes("deadline")) &&
+    /^20\d{2}-\d{2}-\d{2}$/.test(constraint.deadline)
+      ? constraint.deadline
+      : "";
+  // Deadline + budget are checked elsewhere (optional here; the deal-breaker's amount).
   const constraintGaps = constraintAnswersMissing({ ...constraint, deadline: "0000-00-00", budget: 1 });
   const scopeBlocked = hasScope(constraint.constraints) && constraint.requirementsComplete !== true;
   const confirmedConstraint = constraint.constraints
@@ -182,7 +198,8 @@ export function EstherEstimateFlow({
   const preRun =
     scan && draft
       ? estherPreRunReview({
-          scan,
+          // A date the coordinator typed is never "Esther's guess".
+          scan: givenDeadline ? { ...scan, hard_deadline: { value: givenDeadline, source: "none", quote: "" } } : scan,
           answers: draft,
           labels: {
             platform: PROPOSAL_PLATFORM_OPTIONS.find((p) => p.value === draft.platform)?.label,
@@ -266,7 +283,8 @@ export function EstherEstimateFlow({
       const res = await post<{ scan: ScanResult; fileName: string }>("/api/esther/scan", form, ctl.signal);
       setScan(res.scan);
       setFileName(res.fileName);
-      setDraft(initialDraft(res.scan));
+      const first = initialDraft(res.scan);
+      setDraft(givenDeadline ? { ...first, hard_deadline: givenDeadline } : first);
       setTried(false);
       setStep("details");
     } catch (e) {
@@ -312,6 +330,7 @@ export function EstherEstimateFlow({
         pasted: pasteMode ? pasted : null,
         deal_breakers: dealBreakers,
         constraint: confirmedConstraint,
+        deadline: givenDeadline,
         note,
         file_name: pasteMode ? "Pasted scope" : (file?.name ?? fileName),
         saved_at: new Date().toISOString(),
@@ -585,13 +604,12 @@ export function EstherEstimateFlow({
                   value={constraint}
                   onChange={setConstraint}
                   idPrefix="esther-constraint"
-                  hideDeadline
                   hideBudget
                 />
                 {constraintGaps.length ? (
                   <p className="text-xs text-muted-foreground">{`Still needed: ${constraintGaps.join(", ")}.`}</p>
                 ) : hasTime(constraint.constraints) ? (
-                  <p className="text-xs text-muted-foreground">Esther asks for the deadline date in a moment.</p>
+                  <DeadlineHint given={Boolean(givenDeadline)} />
                 ) : null}
               </fieldset>
               <fieldset className="flex flex-col gap-2 rounded-xl border border-border/70 p-3">
@@ -603,11 +621,20 @@ export function EstherEstimateFlow({
                   value={dealBreakers}
                   onChange={setDealBreakers}
                   locked={lockedDealBreakers(constraint.constraints)}
+                  // Time asks for the date right above; asked once.
+                  deadline={
+                    hasTime(constraint.constraints)
+                      ? undefined
+                      : {
+                          value: constraint.deadline,
+                          onChange: (iso) => setConstraintDraft((c) => ({ ...c, deadline: iso })),
+                        }
+                  }
                 />
                 {dealIncomplete ? (
                   <p className="text-xs text-destructive">Fill in the amount or list for each one you ticked.</p>
-                ) : dealBreakers.picked.includes("deadline") ? (
-                  <p className="text-xs text-muted-foreground">Esther asks for the deadline date in a moment.</p>
+                ) : dealBreakers.picked.includes("deadline") && !hasTime(constraint.constraints) ? (
+                  <DeadlineHint given={Boolean(givenDeadline)} />
                 ) : null}
               </fieldset>
               <p className="text-xs text-muted-foreground">
@@ -642,6 +669,7 @@ export function EstherEstimateFlow({
                 detailsAt.current = at;
               }}
               startAtReview={tried}
+              givenDeadline={givenDeadline}
               deadlineRequired={dealBreakers.picked.includes("deadline")}
               blockedBy={[
                 ...(scopeBlocked ? ["Every requirement from the client (Scope is fixed)"] : []),

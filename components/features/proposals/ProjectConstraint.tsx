@@ -164,15 +164,12 @@ export function ConstraintFields({
   onChange,
   disabled,
   idPrefix = "constraint",
-  hideDeadline = false,
   hideBudget = false,
 }: {
   value: ConstraintDraft;
   onChange: (next: ConstraintDraft) => void;
   disabled?: boolean;
   idPrefix?: string;
-  /** Esther asks the deadline in her conversation, so her first screen doesn't. */
-  hideDeadline?: boolean;
   /** Esther's first screen asks the budget on the (locked) Budget cap deal-breaker. */
   hideBudget?: boolean;
 }) {
@@ -207,7 +204,7 @@ export function ConstraintFields({
         />
       </div>
 
-      {hasTime(list) && !hideDeadline ? (
+      {hasTime(list) ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor={`${idPrefix}-deadline`} className="font-medium">
             {"Client's deadline"}

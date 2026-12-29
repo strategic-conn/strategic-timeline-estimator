@@ -167,23 +167,32 @@ const YES_NO = [
   { value: false, label: "No" },
 ];
 
+/** `given` = typed on her first screen; `conflict` = typed, but the document says another date. */
+type AnswerSource = Source | "given" | "conflict";
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 /** Where Esther got (or didn't get) this answer, in her own words. */
-function SourceLine({ source, quote }: { source: Source | "question"; quote?: string | null }) {
+function SourceLine({ source, quote }: { source: AnswerSource | "question"; quote?: string | null }) {
   if (source === "question") return null;
   const text =
     source === "document"
       ? "I found this in the document"
       : source === "guess"
         ? "This is my guess — please check it"
-        : "I couldn't find this in the document";
+        : source === "given"
+          ? "You gave me this date"
+          : source === "conflict"
+            ? "The document gives a different date from yours — which one is right?"
+            : "I couldn't find this in the document";
   return (
     <span className="mt-2 block text-xs">
       <span
         className={cn(
           "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
           source === "document" && "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-          source === "guess" && "bg-amber-500/15 text-amber-800 dark:text-amber-300",
-          source === "none" && "bg-background/70 text-muted-foreground",
+          (source === "guess" || source === "conflict") && "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+          (source === "none" || source === "given") && "bg-background/70 text-muted-foreground",
         )}
       >
         {source === "document" ? <FileText className="size-3" aria-hidden /> : null}
@@ -296,6 +305,7 @@ export function EstherDetails({
   onBuild,
   startAtReview = false,
   deadlineRequired = false,
+  givenDeadline = "",
   onSaveLater,
   blockedBy = [],
   reviewNotice,
@@ -315,6 +325,8 @@ export function EstherDetails({
   startAtReview?: boolean;
   /** Deadline was ticked as a deal-breaker on the first screen. */
   deadlineRequired?: boolean;
+  /** The date typed on the first screen: not asked again, unless the document says another. */
+  givenDeadline?: string;
   /** Save her reading + the answers so far, to finish after asking the client. */
   onSaveLater?: () => void;
   /** Also holds Build back (the project constraint: Scope without every requirement). */
@@ -337,11 +349,13 @@ export function EstherDetails({
       const v = draft[k];
       return v !== null && !(k === "regulated_industry" && v === true && !draft.regulated_type);
     };
-    const src = (k: FieldKey): Source => {
+    const src = (k: FieldKey): AnswerSource => {
       const s = scan[k].source;
+      if (k === "hard_deadline" && givenDeadline)
+        return s === "document" && DATE.test(scan[k].value ?? "") && scan[k].value !== givenDeadline ? "conflict" : "given";
       return s === "document" && !filled(k) ? "none" : s;
     };
-    return Object.fromEntries(FIELD_ORDER.map((k) => [k, src(k)])) as Record<FieldKey, Source>;
+    return Object.fromEntries(FIELD_ORDER.map((k) => [k, src(k)])) as Record<FieldKey, AnswerSource>;
   });
 
   const questionById = new Map(scan.questions.map((q) => [q.id, q]));
@@ -352,7 +366,7 @@ export function EstherDetails({
     "intro",
     "name",
     "client",
-    ...FIELD_ORDER.filter((k) => sourceOf[k] !== "document"),
+    ...FIELD_ORDER.filter((k) => sourceOf[k] !== "document" && sourceOf[k] !== "given"),
     ...scan.questions.map((q) => `q:${q.id}` as const),
     "review",
   ]);
@@ -621,7 +635,7 @@ export function EstherDetails({
       </div>
     );
   } else if (at === "review") {
-    const row = (label: string, value: string, step: StepId, source?: Source) => (
+    const row = (label: string, value: string, step: StepId, source?: AnswerSource) => (
       <li key={step}>
         <button
           type="button"
@@ -789,7 +803,11 @@ export function EstherDetails({
                 ? scan.blackout.quote
                 : k === "regulated_industry"
                   ? scan.regulated_industry.quote || scan.regulated_type.quote
-                  : scan[k].quote
+                  : sourceOf[k] === "conflict"
+                    ? scan[k].quote || fmtDate(scan.hard_deadline.value ?? "")
+                    : sourceOf[k] === "given"
+                      ? null
+                      : scan[k].quote
             }
           />
         </Bubble>

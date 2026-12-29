@@ -687,7 +687,11 @@ constraints = exactly the old behaviour; Zoho-import estimates don't ask it yet.
    alternative the coordinator applies) and so is `NewDeadlineDialog` (the
    approval dialog covers deadline, budget and scope).
  - **Esther** asks the same boxes on her first screen (`esther-constraint`);
-   the deadline is asked in her conversation and the budget on the locked
+   the **deadline** is typed there too, under Time (or on the Deadline
+   deal-breaker when only that is ticked; 2026-12-29). It's optional: blank =
+   she looks in the document, then asks. A typed date is used as is and not
+   asked again, unless the document gives a different one (`givenDeadline`,
+   source `conflict`). The budget is on the locked
    Budget cap deal-breaker. `ConfirmedAnswers.constraint = {keys,
    requirements_complete, strategy}`; `constraintPrompt` tells her what's
    fixed and to estimate honestly, flagging a likely conflict as an open
