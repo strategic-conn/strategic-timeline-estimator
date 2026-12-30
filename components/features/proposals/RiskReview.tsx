@@ -26,11 +26,14 @@ export function RiskReviewPanel({
   acknowledged,
   onAcknowledge,
   answersNote,
+  riskAction,
   busy = false,
 }: {
   review: PreRunReview;
   /** Said under the answers (Esther is wording them, or couldn't). */
   answersNote?: string | null;
+  /** A way to fix a risk right beside it (null = none for this one). */
+  riskAction?: (risk: string) => React.ReactNode;
   /** The list is about to change: the box waits. */
   busy?: boolean;
   acknowledged: boolean;
@@ -52,7 +55,10 @@ export function RiskReviewPanel({
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="risk-review-risks">
             {review.risks.map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>
+                {r}
+                {riskAction?.(r)}
+              </li>
             ))}
           </ul>
         </div>

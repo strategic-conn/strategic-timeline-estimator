@@ -314,6 +314,7 @@ export function EstherDetails({
   startAtReview = false,
   deadlineRequired = false,
   givenDeadline = "",
+  onDeadlineChange,
   onSaveLater,
   blockedBy = [],
   reviewNotice,
@@ -337,12 +338,14 @@ export function EstherDetails({
   deadlineRequired?: boolean;
   /** The date typed on the first screen: not asked again, unless the document says another. */
   givenDeadline?: string;
+  /** Changed here: the first screen must not put its old date back. */
+  onDeadlineChange?: (iso: string) => void;
   /** Save her reading + the answers so far, to finish after asking the client. */
   onSaveLater?: () => void;
   /** Also holds Build back (the project constraint: Scope without every requirement). */
   blockedBy?: string[];
   /** Shown on the review, above the footer (why Build is held back, and the way out). */
-  reviewNotice?: React.ReactNode;
+  reviewNotice?: (change: (field: FieldKey) => void) => React.ReactNode;
   /** Reopen on the step saved by "Save and finish later" ("review", "q:Q2", …). */
   startAt?: string | null;
   /** The step on screen, so "Save and finish later" can come back to it. */
@@ -476,6 +479,11 @@ export function EstherDetails({
     setConfirmSkip(false);
     setAt(s);
   };
+  /** Change one answer, then come back to the review. */
+  const changeFromReview = (s: StepId) => {
+    setFromReview(true);
+    setAt(s);
+  };
   const stepLabel = (s: StepId): string =>
     s === "name"
       ? "Estimate name"
@@ -545,7 +553,10 @@ export function EstherDetails({
             label="Deadline"
             noneLabel="No fixed deadline"
             value={draft.hard_deadline}
-            onChange={(v) => set("hard_deadline", v)}
+            onChange={(v) => {
+              set("hard_deadline", v);
+              onDeadlineChange?.(v ?? "");
+            }}
             deadline
             onNone={answerAndGo}
           />
@@ -685,10 +696,7 @@ export function EstherDetails({
       <li key={step}>
         <button
           type="button"
-          onClick={() => {
-            setFromReview(true);
-            setAt(step);
-          }}
+          onClick={() => changeFromReview(step)}
           className="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
           data-review={step}
         >
@@ -928,7 +936,7 @@ export function EstherDetails({
           {body}
         </div>
         {at === "review" && outlookBlocks ? outlook : null}
-        {at === "review" && reviewNotice ? reviewNotice : null}
+        {at === "review" ? reviewNotice?.(changeFromReview) : null}
         {/* Enter submits from a text box. */}
         <button type="submit" className="hidden" tabIndex={-1} aria-hidden />
       </form>

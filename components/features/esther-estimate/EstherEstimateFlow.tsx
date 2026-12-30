@@ -176,7 +176,9 @@ export function EstherEstimateFlow({
   // budget is asked on the (locked) Budget cap deal-breaker, so it's asked once.
   const [constraint, setConstraintDraft] = React.useState<ConstraintDraft>(() => {
     const c = resume?.pending.constraint as { keys?: ConstraintKey[]; value?: string; requirements_complete: boolean | null; strategy: ConstraintDraft["strategy"] } | null | undefined;
-    const deadline = resume?.pending.deadline ?? "";
+    // Typed on the first screen, then maybe changed in the conversation: the later one wins.
+    const typed = resume?.pending.deadline ?? "";
+    const deadline = typed && (resume?.pending.draft?.hard_deadline ?? typed);
     if (!c) return { ...EMPTY_CONSTRAINT, deadline };
     // A "finish later" saved by the first cut carries a single `value`.
     const keys = c.keys ?? constraintsOf({ context: { constraint: (c.value ?? null) as never } }) ?? null;
@@ -799,6 +801,7 @@ export function EstherEstimateFlow({
               }}
               startAtReview={tried}
               givenDeadline={givenDeadline}
+              onDeadlineChange={(iso) => setConstraintDraft((c) => (c.deadline ? { ...c, deadline: iso } : c))}
               deadlineRequired={dealBreakers.picked.includes("deadline")}
               outlookBlocks={outlookBlocks}
               outlook={
@@ -822,11 +825,25 @@ export function EstherEstimateFlow({
                 ...(scopeBlocked ? ["Every requirement from the client (Scope is fixed)"] : []),
                 ...(reviewed ? [] : ["Confirm you've reviewed the risks and assumptions"]),
               ]}
-              reviewNotice={
+              reviewNotice={(change) => (
                 <>
                 {preRun ? (
                   <RiskReviewPanel
                     review={preRun}
+                    // The deadline's message comes first when it's tight or missed (`checkFeasibility`).
+                    riskAction={(risk) =>
+                      outlookCheck?.time && outlookCheck.time !== "ok" && risk === `Rough estimate: ${outlookCheck.messages[0]}` ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="my-1 flex"
+                          onClick={() => change("hard_deadline")}
+                        >
+                          Change deadline
+                        </Button>
+                      ) : null
+                    }
                     acknowledged={reviewed}
                     busy={wording === "busy"}
                     answersNote={
@@ -858,7 +875,7 @@ export function EstherEstimateFlow({
                   </div>
                 ) : null}
                 </>
-              }
+              )}
             />
           ) : null}
 

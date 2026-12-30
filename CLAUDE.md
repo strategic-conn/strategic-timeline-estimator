@@ -768,7 +768,10 @@ team store has loaded.
    change the limit, Save and finish later, or tick **Continue anyway** (tied to
    those limits; not offered below the floor). Re-checked on the deadline
    question and the review (`outlookBlocks`), so Build is held too, and its
-   sentences join the risks she has confirmed.
+   sentences join the risks she has confirmed. A deadline changed on her
+   question or from the review also updates the first screen's, so Back →
+   Continue can't put the old date back. The review's Risks list has a
+   **Change deadline** button beside a tight or missed deadline (`riskAction`).
  - Same document + same note = **Continue**, not a second paid reading
    (`documentKey`).
  - `rough_hours` took the place of `primary_goal`'s quote: the scan is still at

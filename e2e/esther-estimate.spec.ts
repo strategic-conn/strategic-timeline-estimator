@@ -924,9 +924,43 @@ test("Esther: a deadline and budget her rough estimate can't fit stop her before
 
   // Back to the first screen and on again: the same document isn't read (paid for) twice.
   await flow.getByRole("button", { name: /^back$/i }).click();
+  const safe = await deadline.inputValue();
   await flow.getByRole("button", { name: /^continue$/i }).click();
   await expect(card).toBeVisible();
   expect(scans).toBe(1);
+
+  // The client agrees to a later deadline: changed on the review, and the first
+  // screen follows it instead of putting its old date back.
+  await go.click();
+  await flow.getByTestId("esther-steps").getByRole("button").last().click();
+  await flow.locator('[data-review="hard_deadline"]').click();
+  await flow.getByLabel("Deadline: pick a date").fill("2035-03-15");
+  await flow.getByRole("button", { name: /^done$/i }).click();
+  await expect(flow.locator('[data-review="hard_deadline"]')).toContainText("2035");
+  await flow.getByTestId("esther-steps").getByRole("button").first().click();
+  await flow.getByRole("button", { name: /^back$/i }).click();
+  await flow.getByRole("button", { name: /^back$/i }).click();
+  await expect(deadline).toHaveValue("2035-03-15");
+  await flow.getByRole("button", { name: /^continue$/i }).click();
+  await go.click();
+  await flow.getByTestId("esther-steps").getByRole("button").last().click();
+  await expect(flow.locator('[data-review="hard_deadline"]')).toContainText("2035");
+
+  // Tight again: the risk itself offers the change, and Done returns to the review.
+  const tight = new Date(`${safe}T00:00:00Z`);
+  tight.setUTCDate(tight.getUTCDate() - 3);
+  const change = flow.getByTestId("risk-review-risks").getByRole("button", { name: "Change deadline" });
+  await expect(change).toHaveCount(0);
+  await flow.locator('[data-review="hard_deadline"]').click();
+  await flow.getByLabel("Deadline: pick a date").fill(tight.toISOString().slice(0, 10));
+  await flow.getByRole("button", { name: /^done$/i }).click();
+  await expect(flow.getByTestId("risk-review-risks")).toContainText("is tight");
+  await change.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/change-deadline.png" });
+  await change.click();
+  await flow.getByLabel("Deadline: pick a date").fill("2035-03-15");
+  await flow.getByRole("button", { name: /^done$/i }).click();
+  await expect(change).toHaveCount(0);
 });
 
 test("Esther: a yes/no style question offers No, takes a typed answer, and lists it under the assumptions", async ({ page }) => {
