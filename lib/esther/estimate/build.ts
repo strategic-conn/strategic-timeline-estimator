@@ -1,3 +1,4 @@
+import { quoteStatements, type StatedQuestion } from "@/lib/esther/estimate/statements";
 import { computeLineHours } from "@/lib/constants/proposal-estimator";
 import { constraintStrategy } from "@/lib/estimator/constraints";
 import { missingRoleLine } from "@/lib/estimator/send-checks";
@@ -138,6 +139,8 @@ export function contextFromAnswers(
   a: ConfirmedAnswers,
   draft: DraftResult,
   meta: EstherDraftMeta,
+  /** Her questions: their answers lead the quote's assumptions. */
+  questions: StatedQuestion[] = [],
 ): ProposalContext {
   return {
     primary_goal: a.primary_goal ?? undefined,
@@ -149,7 +152,7 @@ export function contextFromAnswers(
     ...(a.constraint
       ? { constraints: a.constraint.keys, requirements_complete: a.constraint.requirements_complete }
       : {}),
-    assumptions: draft.assumptions.map((s) => tidy(s, 300)).filter(Boolean).slice(0, 25),
+    assumptions: [...new Set([...quoteStatements(questions, a.extra, a.skipped), ...draft.assumptions])].map((s) => tidy(s, 300)).filter(Boolean).slice(0, 25),
     esther: meta,
   };
 }

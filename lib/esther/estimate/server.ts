@@ -1,6 +1,7 @@
 import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { quoteStatements } from "@/lib/esther/estimate/statements";
 import { format } from "date-fns";
 import mammoth from "mammoth";
 import { NextResponse } from "next/server";
@@ -222,7 +223,7 @@ rough_hours: your quick estimate of the total team hours for everything the docu
 
 requirements: every distinct thing the client asks for — pages, features, integrations, content, design, SEO, hosting, training, migration — one per item, so nothing is missed. id "R1", "R2", …; area is a short group name ("Pages", "Online store", "Integrations", "Content", "Design", "SEO", "Hosting", …); text is a plain sentence under 140 characters; quote is the exact words, or "" (empty).
 
-questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, starting point, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice"; when the client may simply not want the thing asked about, one option starts with "No", e.g. "No, results only") and suggested (your best guess as the answer text, or "" when you have none) and affects: what the answer changes — "hours", "timeline", "both" or "neither" (only a question whose answer changes neither the hours nor the dates is "neither").`;
+questions: at most 6 questions whose answers would clearly change the hours and that the document does NOT answer — for example how many products, how many pages, who writes the content, how many languages, which payment provider. Do not ask about the platform, goal, starting point, regulated industry, start date, deadline, review time or blackout periods; those are asked separately. Each has an id ("Q1"…), the question, why (one short sentence on why it matters), kind ("choice" with 2–5 options covering realistic answers, "number", "yes_no" or "text"; options is empty unless kind is "choice"; when the client may simply not want the thing asked about, one option starts with "No", e.g. "No, results only") and suggested (your best guess as the answer text, or "" when you have none) and statements: the answer written as a short, client-friendly scope sentence, never a question and never starting with the question's words. One per option in the same order ("yes_no": the Yes sentence, then the No sentence), then always one last sentence containing {answer} for a typed answer. For "Should the calculator include checkout, or only show results?" with options "No, results only" and "Full checkout": ["The calculator shows results only, with no cart or checkout.", "The calculator includes a full checkout.", "Cart and checkout: {answer}."]. For a number question: ["The calculator covers {answer} tile patterns."]. And affects: what the answer changes — "hours", "timeline", "both" or "neither" (only a question whose answer changes neither the hours nor the dates is "neither").`;
 }
 
 /**
@@ -332,6 +333,7 @@ function draftTask(
     )
     .join("\n");
   const skipped = new Set(answers.skipped ?? []);
+  const stated = quoteStatements(scan.questions, answers.extra, answers.skipped);
   const extra = scan.questions
     .map(
       (q) =>
@@ -382,7 +384,7 @@ Rules for lines:
 - requirement_ids: the requirements each line covers. A requirement that is out of scope or can't be priced goes in open_questions instead.
 - note: one plain sentence telling the reviewer why the line is there.
 
-assumptions: 4 to 14 short, client-facing scope assumptions — what is included, what the client supplies, rounds of revisions, what is not included. Every answered question above gets one too, written as a plain scope statement of what was agreed (for example "The calculator shows results only; add-to-cart and checkout are not included"), without "(to confirm)". So does every question the coordinator wasn't sure about, ending "(to confirm)".
+assumptions: 4 to 14 short, client-facing scope assumptions — what is included, what the client supplies, rounds of revisions, what is not included. The app already adds these, so don't repeat them in any wording:\n${stated.map((s) => `  * ${s}`).join("\n") || "  (none)"}\nAdd one for any other answered question above, as a plain scope statement of what was agreed; and for any other question the coordinator wasn't sure about, ending "(to confirm)".
 open_questions: up to 8 things a developer should check before this goes to the client.
 requirements_unclear: true only when the document is vague overall.`;
 }

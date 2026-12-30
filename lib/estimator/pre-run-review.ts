@@ -5,6 +5,7 @@ import { hasCost, hasScope, hasTime } from "@/lib/estimator/constraints";
 import type { ConstraintKey } from "@/types/proposal.types";
 import { scopeAssumptions } from "@/lib/discovery/engine";
 import { assumedAssumptions, unresolvedRows } from "@/lib/discovery/unresolved";
+import { splitAssumed, statementFor, type StatedQuestion } from "@/lib/esther/estimate/statements";
 import type { DiscoveryProject, RiskFlag } from "@/types/discovery.types";
 
 /**
@@ -24,7 +25,7 @@ import type { DiscoveryProject, RiskFlag } from "@/types/discovery.types";
 export interface PreRunReview {
   /** What the estimate will take as given without anyone having confirmed it. */
   assumptions: string[];
-  /** Esther's questions with the coordinator's answers: confirmed, but the estimate rests on them too. */
+  /** The coordinator's answers to Esther's questions, as statements: confirmed, but the estimate rests on them too. */
   answers?: string[];
   /** What could make the estimate wrong, or the project harder than it looks. */
   risks: string[];
@@ -86,7 +87,7 @@ export interface EstherReviewInput {
     hard_deadline: Sourced<string | null>;
     review_days: Sourced<number | null>;
     blackout: Sourced<boolean | null>;
-    questions: { id: string; question: string; suggested: string; affects?: string }[];
+    questions: (StatedQuestion & { affects?: string })[];
   };
   /** The coordinator's answers as they stand. */
   answers: {
@@ -147,10 +148,8 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
   for (const q of scan.questions) {
     const given = a.extra[q.id]?.trim();
     if (given) {
-      // "Not sure — assume X" is stored as "X (assumed, not confirmed)".
-      const assumed = given.replace(/\s*\(assumed, not confirmed\)$/, "");
-      if (assumed !== given) assumptions.push(`${q.question} — not sure; Esther will assume "${assumed}".`);
-      else answered.push(`${q.question} — ${given}`);
+      const { answer, assumed } = splitAssumed(given);
+      (assumed ? assumptions : answered).push(statementFor(q, answer));
       continue;
     }
     if (a.skipped.includes(q.id)) {
@@ -159,7 +158,7 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
     }
     assumptions.push(
       q.suggested.trim()
-        ? `${q.question} — not sure; Esther will assume "${q.suggested.trim()}".`
+        ? statementFor(q, q.suggested)
         : `${q.question} — not sure; Esther will assume an answer.`,
     );
   }

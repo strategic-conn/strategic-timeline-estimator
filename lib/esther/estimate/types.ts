@@ -71,7 +71,7 @@ export const scanResultSchema = z.object({
   starting_point: sourced(z.enum(STARTING_POINTS).nullable()),
   current_url: sourcedPlain(z.string().nullable()),
   regulated_industry: sourced(z.boolean().nullable()),
-  regulated_type: sourced(z.enum(ESTHER_REGULATED).nullable()),
+  regulated_type: sourcedPlain(z.enum(ESTHER_REGULATED).nullable()),
   start_date: sourced(z.string().nullable()),
   hard_deadline: sourced(z.string().nullable()),
   review_days: sourced(z.number().nullable()),
@@ -87,6 +87,8 @@ export const scanResultSchema = z.object({
       kind: z.enum(["choice", "number", "yes_no", "text"]),
       options: z.array(z.string()),
       suggested: z.string(),
+      /** Her answers as scope sentences: one per option, then one with "{answer}" (`statements.ts`). */
+      statements: z.array(z.string()),
       /** What the answer moves (revision 3). Anything but "neither" can't be skipped without a confirm. */
       affects: z.enum(["hours", "timeline", "both", "neither"]),
     }),

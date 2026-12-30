@@ -71,6 +71,7 @@ const SCAN: ScanResult = {
       kind: "choice",
       options: ["Up to 10", "10 to 30", "More than 30"],
       suggested: "Up to 10",
+      statements: ["The order form covers up to 10 cake types.", "The order form covers 10 to 30 cake types.", "The order form covers more than 30 cake types.", "Cake types on the order form: {answer}."],
       affects: "hours",
     },
   ],
@@ -459,7 +460,7 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
 
   // Risks & assumptions are confirmed before she drafts (it costs tokens).
   const risks = flow.getByTestId("risk-review");
-  await expect(risks.getByTestId("risk-review-assumptions")).toContainText('not sure; Esther will assume "Up to 10"');
+  await expect(risks.getByTestId("risk-review-assumptions")).toContainText("The order form covers up to 10 cake types.");
   await expect(risks.getByTestId("risk-review-risks")).toContainText("Replacing a live website");
   await expect(build).toBeDisabled();
   await expect(flow.getByTestId("esther-missing")).toContainText("Confirm you've reviewed the risks and assumptions");
@@ -510,7 +511,7 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
     expect(row[0].context.requirements_complete).toBe(true);
     expect(row[0].requirements_unclear).toBe(false);
     expect(row[0].schedule_plan.strategy).toBe("efficient");
-    expect(row[0].context.assumptions).toEqual(DRAFT.assumptions);
+    expect(row[0].context.assumptions).toEqual(["The order form covers up to 10 cake types (to confirm)", ...DRAFT.assumptions]);
     expect(row[0].discovery).toBeNull();
   } finally {
     await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, {
@@ -827,7 +828,7 @@ test("Esther: a yes/no style question offers No, takes a typed answer, and lists
           hard_deadline: found("2035-12-14"),
           review_days: found(3),
           blackout: found(false),
-          questions: [{ ...SCAN.questions[0], question, options: ["Results only", "Full checkout"], suggested: "Results only" }],
+          questions: [{ ...SCAN.questions[0], question, options: ["Results only", "Full checkout"], suggested: "Results only", statements: ["The calculator shows results only.", "The calculator includes a full checkout.", "Add-to-cart: {answer}."] }],
         },
         fileName: "Pasted scope",
       },
@@ -858,10 +859,10 @@ test("Esther: a yes/no style question offers No, takes a typed answer, and lists
   await flow.getByRole("radio", { name: "No", exact: true }).click();
   await expect(step).toHaveAttribute("data-step", "review");
   const answers = flow.getByTestId("risk-review-answers");
-  await expect(answers).toContainText(`${question} — No`);
+  await expect(answers).toHaveText("Add-to-cart: No.");
 
   await flow.locator('[data-review="q:Q1"]').click();
   await flow.getByLabel("Or type your own answer").fill("No, email the result");
   await flow.getByRole("button", { name: /^done$/i }).click();
-  await expect(answers).toContainText(`${question} — No, email the result`);
+  await expect(answers).toHaveText("Add-to-cart: No, email the result.");
 });

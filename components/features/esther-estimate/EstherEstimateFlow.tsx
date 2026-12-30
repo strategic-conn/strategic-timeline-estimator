@@ -202,8 +202,14 @@ export function EstherEstimateFlow({
   const [dragging, setDragging] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [scan, setScan] = React.useState<ScanResult | null>(
-    // A reading saved before the rough estimate existed has no figure: 0 = unknown.
-    resume?.pending.scan ? { ...resume.pending.scan, rough_hours: resume.pending.scan.rough_hours ?? 0 } : null,
+    // An older saved reading has no rough figure (0 = unknown) and no worded answers.
+    resume?.pending.scan
+      ? {
+          ...resume.pending.scan,
+          rough_hours: resume.pending.scan.rough_hours ?? 0,
+          questions: resume.pending.scan.questions.map((q) => ({ ...q, statements: q.statements ?? [] })),
+        }
+      : null,
   );
   const [fileName, setFileName] = React.useState(resume?.pending.file_name ?? "");
   const [draft, setDraft] = React.useState<DetailsDraft | null>(
@@ -481,7 +487,7 @@ export function EstherEstimateFlow({
         // Scope's "we have every requirement" locks "not pinned down" off.
         requirements_unclear: hasScope(constraint.constraints) ? false : result.requirements_unclear,
         line_items: lines,
-        context: contextFromAnswers(answers, result, meta),
+        context: contextFromAnswers(answers, result, meta, scan.questions),
         schedule_plan: schedulePlanFromAnswers(answers),
       });
       if (!id) {

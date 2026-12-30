@@ -824,7 +824,7 @@ export function EstherDetails({
               k === "blackout"
                 ? scan.blackout.quote
                 : k === "regulated_industry"
-                  ? scan.regulated_industry.quote || scan.regulated_type.quote
+                  ? scan.regulated_industry.quote
                   : sourceOf[k] === "conflict"
                     ? quoteOf(scan[k]) || fmtDate(scan.hard_deadline.value ?? "")
                     : sourceOf[k] === "given"

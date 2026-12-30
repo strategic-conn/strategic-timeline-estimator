@@ -1,3 +1,4 @@
+import { quoteStatements, statementFor } from "../lib/esther/estimate/statements";
 import { expect, test } from "@playwright/test";
 
 import { createEmptyDiscoveryProject } from "../lib/discovery/constants";
@@ -31,7 +32,9 @@ const input = (over: Partial<EstherReviewInput["answers"]> = {}, scanOver: Parti
     hard_deadline: s<string | null>(null, "none"),
     review_days: s<number | null>(3),
     blackout: s<boolean | null>(false),
-    questions: [{ id: "Q1", question: "How many products?", suggested: "Up to 10", affects: "hours" }],
+    questions: [
+      { id: "Q1", question: "How many products?", suggested: "Up to 10", affects: "hours", kind: "choice", options: ["Up to 10", "10 to 30"], statements: ["The store covers up to 10 products.", "The store covers 10 to 30 products.", "Number of products: {answer}."] },
+    ],
     ...scanOver,
   },
   answers: {
@@ -53,13 +56,22 @@ const input = (over: Partial<EstherReviewInput["answers"]> = {}, scanOver: Parti
 });
 
 test("a clean, fully answered brief has nothing to flag", () => {
-  expect(estherPreRunReview(input())).toEqual({ assumptions: [], answers: ["How many products? — 20"], risks: [] });
+  expect(estherPreRunReview(input())).toEqual({ assumptions: [], answers: ["Number of products: 20."], risks: [] });
 });
 
 test("answers to Esther's questions are listed; an assumed one is not confirmed", () => {
   const assumed = estherPreRunReview(input({ extra: { Q1: "Up to 10 (assumed, not confirmed)" } }));
   expect(assumed.answers).toEqual([]);
-  expect(assumed.assumptions).toEqual(['How many products? — not sure; Esther will assume "Up to 10".']);
+  expect(assumed.assumptions).toEqual(["The store covers up to 10 products."]);
+  // The quote gets the same sentences; an unsure one is marked, a skipped one left out.
+  const q = input().scan.questions;
+  expect(quoteStatements(q, { Q1: "10 to 30" })).toEqual(["The store covers 10 to 30 products."]);
+  expect(quoteStatements(q, {})).toEqual(["The store covers up to 10 products (to confirm)"]);
+  expect(quoteStatements(q, {}, ["Q1"])).toEqual([]);
+  // An older saved reading has no wording: the answer alone, unless it needs the question.
+  const old = { id: "Q1", question: "Is checkout needed?", suggested: "" };
+  expect([statementFor(old, "Results only"), statementFor(old, "No")]).toEqual(["Results only", "Is checkout needed? No"]);
+  expect(quoteStatements([old], { Q1: "No" })).toEqual([]);
   // Changing an answer asks for the confirmation again.
   expect(reviewKey(estherPreRunReview(input({ extra: { Q1: "21" } })))).not.toBe(reviewKey(estherPreRunReview(input())));
 });
@@ -69,7 +81,7 @@ test("guesses kept as-is, not-sure and skipped questions are listed", () => {
     input({ extra: {}, start_date: "" }, { platform: s<string | null>("wordpress", "guess") }),
   );
   expect(r.assumptions).toContain("Platform: WordPress (Esther's guess — not in the document)");
-  expect(r.assumptions).toContain('How many products? — not sure; Esther will assume "Up to 10".');
+  expect(r.assumptions).toContain("The store covers up to 10 products.");
   expect(r.assumptions.join(" ")).toContain("as soon as the estimate is approved");
 
   // A guess the coordinator changed is their answer, not a guess.
