@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, HelpCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, HelpCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,7 +30,8 @@ export function RiskReviewPanel({
   acknowledged: boolean;
   onAcknowledge: (checked: boolean) => void;
 }) {
-  const empty = !review.assumptions.length && !review.risks.length;
+  const answers = review.answers ?? [];
+  const empty = !answers.length && !review.assumptions.length && !review.risks.length;
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3.5" data-testid="risk-review">
       <h3 className="text-sm font-semibold">Risks &amp; assumptions</h3>
@@ -58,6 +59,19 @@ export function RiskReviewPanel({
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="risk-review-assumptions">
             {review.assumptions.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {answers.length ? (
+        <div>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <CheckCircle2 className="size-3.5" aria-hidden />
+            {`Assumptions — from your answers (${answers.length})`}
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="risk-review-answers">
+            {answers.map((a) => (
               <li key={a}>{a}</li>
             ))}
           </ul>

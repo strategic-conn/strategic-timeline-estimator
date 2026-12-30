@@ -53,7 +53,15 @@ const input = (over: Partial<EstherReviewInput["answers"]> = {}, scanOver: Parti
 });
 
 test("a clean, fully answered brief has nothing to flag", () => {
-  expect(estherPreRunReview(input())).toEqual({ assumptions: [], risks: [] });
+  expect(estherPreRunReview(input())).toEqual({ assumptions: [], answers: ["How many products? — 20"], risks: [] });
+});
+
+test("answers to Esther's questions are listed; an assumed one is not confirmed", () => {
+  const assumed = estherPreRunReview(input({ extra: { Q1: "Up to 10 (assumed, not confirmed)" } }));
+  expect(assumed.answers).toEqual([]);
+  expect(assumed.assumptions).toEqual(['How many products? — not sure; Esther will assume "Up to 10".']);
+  // Changing an answer asks for the confirmation again.
+  expect(reviewKey(estherPreRunReview(input({ extra: { Q1: "21" } })))).not.toBe(reviewKey(estherPreRunReview(input())));
 });
 
 test("guesses kept as-is, not-sure and skipped questions are listed", () => {

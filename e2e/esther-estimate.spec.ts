@@ -459,6 +459,7 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
 
   // Risks & assumptions are confirmed before she drafts (it costs tokens).
   const risks = flow.getByTestId("risk-review");
+  await expect(risks.getByTestId("risk-review-assumptions")).toContainText('not sure; Esther will assume "Up to 10"');
   await expect(risks.getByTestId("risk-review-risks")).toContainText("Replacing a live website");
   await expect(build).toBeDisabled();
   await expect(flow.getByTestId("esther-missing")).toContainText("Confirm you've reviewed the risks and assumptions");
@@ -809,4 +810,58 @@ test("Esther: a deadline and budget her rough estimate can't fit stop her before
   await flow.getByRole("button", { name: /^continue$/i }).click();
   await expect(card).toBeVisible();
   expect(scans).toBe(1);
+});
+
+test("Esther: a yes/no style question offers No, takes a typed answer, and lists it under the assumptions", async ({ page }) => {
+  await mockEsther(page);
+  const question = "Should the calculator include add-to-cart, or only show results?";
+  const found = <T,>(v: T) => sourced(v, "document", "x");
+  await page.route("**/api/esther/scan", (r) =>
+    r.fulfill({
+      json: {
+        scan: {
+          ...SCAN,
+          primary_goal: found("lead_gen"),
+          regulated_industry: found(false),
+          start_date: found("2035-01-08"),
+          hard_deadline: found("2035-12-14"),
+          review_days: found(3),
+          blackout: found(false),
+          questions: [{ ...SCAN.questions[0], question, options: ["Results only", "Full checkout"], suggested: "Results only" }],
+        },
+        fileName: "Pasted scope",
+      },
+    }),
+  );
+  await page.goto("/proposals");
+  await waitForApp(page);
+  await page.getByRole("button", { name: /^new estimate$/i }).first().click();
+  await page.getByTestId("estimate-chooser").getByRole("button", { name: /let esther estimate/i }).click();
+  const flow = page.getByTestId("esther-flow");
+  await flow.getByRole("button", { name: /paste/i }).first().click();
+  await flow.getByRole("textbox").first().fill("Add a tile calculator to our existing WordPress site please.");
+  await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^none of these/i }).click();
+  await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^best-fit/i }).click();
+  await flow.getByRole("button", { name: /let esther read it/i }).click();
+  const step = flow.getByTestId("esther-step");
+  await flow.getByRole("button", { name: /let's go/i }).click({ timeout: 15_000 });
+  await flow.getByRole("button", { name: /^next$/i }).click(); // name
+  await expect(step).toHaveAttribute("data-step", "client");
+  if (await flow.getByTestId("esther-client").count()) {
+    await flow.getByRole("button", { name: /find “sunrise bakery” in zoho/i }).click();
+    await page.getByRole("dialog", { name: /find the client in zoho/i }).getByText("Sunrise Bakery").first().click();
+    await page.getByRole("button", { name: /use the company only/i }).click();
+  }
+  await flow.getByRole("button", { name: /^next$/i }).click();
+
+  await expect(step).toHaveAttribute("data-step", "q:Q1");
+  await flow.getByRole("radio", { name: "No", exact: true }).click();
+  await expect(step).toHaveAttribute("data-step", "review");
+  const answers = flow.getByTestId("risk-review-answers");
+  await expect(answers).toContainText(`${question} — No`);
+
+  await flow.locator('[data-review="q:Q1"]').click();
+  await flow.getByLabel("Or type your own answer").fill("No, email the result");
+  await flow.getByRole("button", { name: /^done$/i }).click();
+  await expect(answers).toContainText(`${question} — No, email the result`);
 });

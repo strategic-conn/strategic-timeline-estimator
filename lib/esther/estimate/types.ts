@@ -184,7 +184,7 @@ export interface EstherDraftMeta {
   /** Her questions skipped as "won't change the hours or dates" — the log (revision 3). */
   skipped?: { question: string; by: string; at: string }[];
   /** "I've reviewed these risks and assumptions", ticked before she drafted: who, when, what was shown. */
-  review_ack?: { by: string; at: string; assumptions: string[]; risks: string[] };
+  review_ack?: { by: string; at: string; assumptions: string[]; answers?: string[]; risks: string[] };
 }
 
 /** The errors the routes return, so the UI can say something useful for each. */

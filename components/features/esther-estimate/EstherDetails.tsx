@@ -967,6 +967,12 @@ function DateAnswer({
   );
 }
 
+/** A question that can be answered "no" always offers it ("Should it include checkout, or…?"). */
+function withNo(question: string, options: string[]): string[] {
+  const yesNo = /^(should|do|does|did|is|are|will|can|could|would|has|have)\b/i.test(question.trim());
+  return yesNo && !options.some((o) => /^(no|none|not)\b/i.test(o.trim())) ? [...options, "No"] : options;
+}
+
 function ExtraAnswer({
   q,
   value,
@@ -984,7 +990,11 @@ function ExtraAnswer({
   const assumeGuess = matters && q.suggested ? `${q.suggested} (assumed, not confirmed)` : null;
   const NOT_SURE = assumeGuess ?? "";
   const options =
-    q.kind === "yes_no" ? ["Yes", "No"] : q.kind === "choice" ? q.options.slice(0, 6) : [];
+    q.kind === "yes_no" ? ["Yes", "No"] : q.kind === "choice" ? withNo(q.question, q.options.slice(0, 6)) : [];
+  // Her choices can miss the real answer, so it can always be typed.
+  const [own, setOwn] = React.useState(() =>
+    options.length && value !== NOT_SURE && !options.includes(value) ? value : "",
+  );
   return (
     <>
       {options.length ? (
@@ -992,6 +1002,7 @@ function ExtraAnswer({
           label={q.question}
           value={value}
           onChange={(v) => {
+            setOwn("");
             onChange(v);
             onChosen();
           }}
@@ -1009,6 +1020,19 @@ function ExtraAnswer({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
+      {options.length ? (
+        <Input
+          aria-label="Or type your own answer"
+          className="max-w-md"
+          maxLength={500}
+          placeholder="Or type your own answer"
+          value={own}
+          onChange={(e) => {
+            setOwn(e.target.value);
+            onChange(e.target.value);
+          }}
+        />
+      ) : null}
       {q.suggested && value !== q.suggested && !assumeGuess ? (
         <button
           type="button"

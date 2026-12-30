@@ -715,7 +715,11 @@ as-is, "not sure" answers, no start date; assumed questionnaire answers and
 the "to confirm" assumptions) and the **risks** (skipped questions, few
 requirements, regulated industry, replacing / changing a live site,
 blackouts, the questionnaire's risk flags, what each ticked constraint
-means), and must tick **"I've reviewed these risks and assumptions"**.
+means), and must tick **"I've reviewed these risks and assumptions"**. Since
+2026-12-29 Esther's own questions are there too: answered ones under
+**Assumptions — from your answers** (`answers`), "Not sure — assume X" ones
+under not confirmed; her draft prompt also asks for a scope assumption per
+answer, so they print on the quote.
 Logged with the list shown: `context.esther.review_ack` /
 `discovery.review_ack` (`{by, at, assumptions, risks}`, jsonb, no
 migration). On Esther the tick belongs to the list (`reviewKey`): change an
@@ -1215,7 +1219,9 @@ in one dialog, **nothing written until the end**:
     one long scrolling form): her bubble says what she read, then ONE question
     per screen with a progress bar — name, client, then only what she guessed
     or didn't find (each says so: "I couldn't find this" / "This is my guess",
-    with the client's words), then her own questions. A tap that fully answers
+    with the client's words), then her own questions. Her own choice
+    questions always take a typed answer, and a yes/no-style one always offers
+    **No** (`withNo`). A tap that fully answers
     a question moves on by itself; Enter submits a text box. It ends on a
     **review** of everything she'll use, answers from the document included
     (marked); tapping a row opens that question and "Done" returns to the

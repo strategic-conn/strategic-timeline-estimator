@@ -24,6 +24,8 @@ import type { DiscoveryProject, RiskFlag } from "@/types/discovery.types";
 export interface PreRunReview {
   /** What the estimate will take as given without anyone having confirmed it. */
   assumptions: string[];
+  /** Esther's questions with the coordinator's answers: confirmed, but the estimate rests on them too. */
+  answers?: string[];
   /** What could make the estimate wrong, or the project harder than it looks. */
   risks: string[];
 }
@@ -122,6 +124,7 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
   const { scan, answers: a } = i;
   const assumptions: string[] = [];
   const risks: string[] = [];
+  const answered: string[] = [];
 
   // Her guesses the coordinator kept as they were: nobody has confirmed them.
   const shown = (k: keyof typeof GUESS_LABEL): string => {
@@ -142,7 +145,14 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
   if (a.hard_deadline === "" && !hasTime(i.constraints)) assumptions.push("No fixed deadline.");
 
   for (const q of scan.questions) {
-    if (a.extra[q.id]?.trim()) continue;
+    const given = a.extra[q.id]?.trim();
+    if (given) {
+      // "Not sure — assume X" is stored as "X (assumed, not confirmed)".
+      const assumed = given.replace(/\s*\(assumed, not confirmed\)$/, "");
+      if (assumed !== given) assumptions.push(`${q.question} — not sure; Esther will assume "${assumed}".`);
+      else answered.push(`${q.question} — ${given}`);
+      continue;
+    }
     if (a.skipped.includes(q.id)) {
       risks.push(`Skipped: "${q.question}" — marked as not changing the hours or dates.`);
       continue;
@@ -168,7 +178,7 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
   if (a.blackout) risks.push(`Blackout periods${a.blackout_notes.trim() ? ` (${a.blackout_notes.trim()})` : ""}: work or reviews pause, which pushes the launch.`);
   risks.push(...constraintRisks(i.constraints, { deadline: a.hard_deadline, budget: i.budget }));
 
-  return { assumptions, risks };
+  return { assumptions, answers: answered, risks };
 }
 
 // ── Questionnaire (Generate line items) ───────────────────────────────────
@@ -196,4 +206,4 @@ export function guidedPreRunReview(
 }
 
 /** Stable key: a changed list needs a fresh confirmation. */
-export const reviewKey = (r: PreRunReview) => JSON.stringify([r.assumptions, r.risks]);
+export const reviewKey = (r: PreRunReview) => JSON.stringify([r.assumptions, r.answers ?? [], r.risks]);
