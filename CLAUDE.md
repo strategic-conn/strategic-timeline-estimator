@@ -723,6 +723,15 @@ under not confirmed. Shown as sentences, never the question
 (`questions[].statements`: one per option + one with `{answer}`; it took
 `regulated_type`'s quote's place in the size limit), and
 `contextFromAnswers` puts the same sentences first in the quote's assumptions.
+**Style (approved 2026-12-30, `STATEMENTS_HELP` in `server.ts`):** a finished
+sentence ready for the quote, never the bare answer or a "Topic: answer"
+label; "will" for what they get, "not included" for what they don't, nothing
+beyond the answer. A reading saved before she wrote `statements` is worded once on
+**Continue with Esther** (`POST /api/esther/statements`, Sonnet, low effort, no
+document, about a cent) and kept on the waiting estimate; the sentence for the
+answer already given is `questions[].said` (`savedScanSchema`, not in the
+schema Claude fills). The tick waits for it; if it fails, the plain answers
+show with a note and she words them in the draft.
 Logged with the list shown: `context.esther.review_ack` /
 `discovery.review_ack` (`{by, at, assumptions, risks}`, jsonb, no
 migration). On Esther the tick belongs to the list (`reviewKey`): change an

@@ -25,8 +25,14 @@ export function RiskReviewPanel({
   review,
   acknowledged,
   onAcknowledge,
+  answersNote,
+  busy = false,
 }: {
   review: PreRunReview;
+  /** Said under the answers (Esther is wording them, or couldn't). */
+  answersNote?: string | null;
+  /** The list is about to change: the box waits. */
+  busy?: boolean;
   acknowledged: boolean;
   onAcknowledge: (checked: boolean) => void;
 }) {
@@ -77,10 +83,16 @@ export function RiskReviewPanel({
           </ul>
         </div>
       ) : null}
+      {answersNote ? (
+        <p className="text-xs text-muted-foreground" role="status" data-testid="risk-review-answers-note">
+          {answersNote}
+        </p>
+      ) : null}
       <label className="flex min-h-6 cursor-pointer items-start gap-2 text-sm font-medium">
         <Checkbox
           className="mt-0.5"
           checked={acknowledged}
+          disabled={busy}
           onCheckedChange={(v) => onAcknowledge(v === true)}
           data-testid="risk-review-ack"
         />

@@ -11,6 +11,7 @@ import {
 import {
   draftResultSchema,
   scanResultSchema,
+  statementsResultSchema,
   type ConfirmedAnswers,
   type DraftResult,
   type ScanResult,
@@ -134,7 +135,7 @@ test.describe("rules (pure)", () => {
     // Both go in one request each; the API refuses more than 16 union-typed fields
     // ("anyOf" / type arrays), and a big union count compiles into a grammar it
     // rejects as too large — found on the first live run (2026-11-24).
-    for (const schema of [scanResultSchema, draftResultSchema]) {
+    for (const schema of [scanResultSchema, draftResultSchema, statementsResultSchema]) {
       let unions = 0;
       const walk = (n: unknown): void => {
         if (Array.isArray(n)) return n.forEach(walk);
@@ -292,6 +293,7 @@ test.describe("routes (live, no API key — nothing is billed)", () => {
     const anon = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     expect((await anon.get("/api/esther")).status()).toBe(401);
     expect((await anon.post("/api/esther/scan", { multipart: { text: "x".repeat(50) } })).status()).toBe(401);
+    expect((await anon.post("/api/esther/statements", { data: {} })).status()).toBe(401);
     await anon.dispose();
   });
 
@@ -639,6 +641,76 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
   }
 });
 
+for (const ok of [true, false]) {
+  test(`Esther: an estimate saved before she worded answers ${ok ? "gets quote sentences once, and keeps them" : "keeps the plain answers when wording fails"}`, async ({ page }) => {
+    test.skip(!sbUrl || !sbKey, "needs the live database");
+    test.setTimeout(120_000);
+    await mockEsther(page);
+    const headers = { apikey: sbKey, Authorization: `Bearer ${sbKey}`, "Content-Type": "application/json", Prefer: "return=representation" };
+    const title = `${E2E_PREFIX} Esther older reading ${ok} ${Date.now()}`;
+    const { statements: _none, ...oldQuestion } = SCAN.questions[0];
+    void _none;
+    const pending = {
+      scan: { ...SCAN, questions: [oldQuestion] },
+      draft: {
+        title, client_name: "Sunrise Bakery", platform: "wordpress", primary_goal: "lead_gen", starting_point: "new", current_url: "",
+        regulated_industry: false, regulated_type: null, start_date: "2035-01-08", hard_deadline: "", review_days: 3,
+        blackout: false, blackout_notes: "", extra: { Q1: "About 12 kinds" }, skipped: [],
+      },
+      step: "details", at: "review", pasted: "Sunrise Bakery wants a new WordPress site with order cakes online.",
+      deal_breakers: { picked: [] }, constraint: { keys: [], requirements_complete: null, strategy: "efficient" },
+      note: "", file_name: "Pasted scope", saved_at: new Date().toISOString(),
+    };
+    const owner = await (await fetch(`${sbUrl}/rest/v1/profiles?role=eq.manager&select=id&limit=1`, { headers })).json();
+    const made = await fetch(`${sbUrl}/rest/v1/proposals`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ title, platform: "wordpress", owner_id: owner[0]?.id, line_items: [], context: { esther_pending: pending } }),
+    });
+    const made0 = await made.json();
+    expect(made.status, JSON.stringify(made0)).toBe(201);
+    const id: string = made0[0].id;
+    let calls = 0;
+    await page.route("**/api/esther/statements", async (r) => {
+      calls++;
+      expect(r.request().postDataJSON().questions[0]).toMatchObject({ id: "Q1", answer: "About 12 kinds" });
+      if (!ok) return r.fulfill({ status: 503, json: { error: "busy", code: "busy" } });
+      return r.fulfill({
+        json: { questions: [{ id: "Q1", said: "The order form will offer about 12 kinds of cake.", statements: SCAN.questions[0].statements }] },
+      });
+    });
+    try {
+      await page.goto(`/proposals/${id}`);
+      await waitForApp(page);
+      const resume = page.getByTestId("esther-pending").getByRole("button", { name: /continue with esther/i });
+      await resume.click();
+      const answers = page.getByTestId("risk-review-answers");
+      if (!ok) {
+        await expect(page.getByTestId("risk-review-answers-note")).toContainText("when she drafts");
+        await expect(answers).toHaveText("About 12 kinds");
+        await expect(page.getByTestId("risk-review-ack")).toBeEnabled();
+        return;
+      }
+      await expect(answers).toHaveText("The order form will offer about 12 kinds of cake.");
+      await expect(page.getByTestId("risk-review-answers-note")).toHaveCount(0);
+      await expect
+        .poll(async () => {
+          const [row] = await (await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}&select=context`, { headers })).json();
+          return row.context.esther_pending.scan.questions[0].said?.statement;
+        })
+        .toBe("The order form will offer about 12 kinds of cake.");
+      // Opened again: already worded, nothing charged.
+      await page.reload();
+      await waitForApp(page);
+      await resume.click();
+      await expect(answers).toHaveText("The order form will offer about 12 kinds of cake.");
+      expect(calls).toBe(1);
+    } finally {
+      await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, { method: "DELETE", headers });
+    }
+  });
+}
+
 test("Esther: save and finish later works on the first screen and reopens it as it was", async ({ page }) => {
   test.skip(!sbUrl || !sbKey, "needs the live database");
   test.setTimeout(120_000);
@@ -828,7 +900,7 @@ test("Esther: a yes/no style question offers No, takes a typed answer, and lists
           hard_deadline: found("2035-12-14"),
           review_days: found(3),
           blackout: found(false),
-          questions: [{ ...SCAN.questions[0], question, options: ["Results only", "Full checkout"], suggested: "Results only", statements: ["The calculator shows results only.", "The calculator includes a full checkout.", "Add-to-cart: {answer}."] }],
+          questions: [{ ...SCAN.questions[0], question, options: ["Results only", "Full checkout"], suggested: "Results only", statements: ["The calculator shows results only.", "The calculator includes a full checkout.", "Add-to-cart is not included.", "The calculator will handle add-to-cart as follows: {answer}."] }],
         },
         fileName: "Pasted scope",
       },
@@ -859,10 +931,10 @@ test("Esther: a yes/no style question offers No, takes a typed answer, and lists
   await flow.getByRole("radio", { name: "No", exact: true }).click();
   await expect(step).toHaveAttribute("data-step", "review");
   const answers = flow.getByTestId("risk-review-answers");
-  await expect(answers).toHaveText("Add-to-cart: No.");
+  await expect(answers).toHaveText("Add-to-cart is not included.");
 
   await flow.locator('[data-review="q:Q1"]').click();
   await flow.getByLabel("Or type your own answer").fill("No, email the result");
   await flow.getByRole("button", { name: /^done$/i }).click();
-  await expect(answers).toHaveText("Add-to-cart: No, email the result.");
+  await expect(answers).toHaveText("The calculator will handle add-to-cart as follows: No, email the result.");
 });

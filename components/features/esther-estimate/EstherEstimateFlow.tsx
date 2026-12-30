@@ -24,6 +24,7 @@ import {
   schedulePlanFromAnswers,
   uncoveredRequirements,
 } from "@/lib/esther/estimate/build";
+import { splitAssumed, unworded, withWording } from "@/lib/esther/estimate/statements";
 import type { CatalogActual } from "@/lib/esther/estimate/history";
 import {
   ACCEPTED_EXTENSIONS,
@@ -31,6 +32,8 @@ import {
   MAX_FILE_BYTES,
   type DraftResult,
   type ScanResult,
+  type StatementsRequest,
+  type StatementsResult,
 } from "@/lib/esther/estimate/types";
 import { cn } from "@/lib/utils";
 import { isPastDay } from "@/lib/utils/relative-dates";
@@ -211,6 +214,50 @@ export function EstherEstimateFlow({
         }
       : null,
   );
+  /**
+   * A reading saved before she wrote quote sentences gets them here, once: kept
+   * on the waiting estimate as soon as they arrive, even if this was closed. If
+   * it fails the plain answers stay and she words them when she drafts.
+   */
+  const [wording, setWording] = React.useState<"idle" | "busy" | "failed">(() =>
+    scan && unworded(scan.questions).length ? "busy" : "idle",
+  );
+  const wordingAsked = React.useRef(false);
+  React.useEffect(() => {
+    if (wording !== "busy" || wordingAsked.current || !resume || !scan) return;
+    wordingAsked.current = true; // one paid call, also under StrictMode
+    const { quoteId, pending } = resume;
+    const asked = unworded(scan.questions).map((q) => ({
+      id: q.id,
+      question: q.question,
+      kind: q.kind,
+      options: q.options,
+      answer: splitAssumed(pending.draft?.extra[q.id]?.trim() || q.suggested).answer,
+    }));
+    void (async () => {
+      try {
+        const res = await fetch("/api/esther/statements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ summary: scan.summary, questions: asked } satisfies StatementsRequest),
+        });
+        if (!res.ok) throw new Error();
+        const { questions } = (await res.json()) as StatementsResult;
+        const worded = (s: ScanResult): ScanResult => ({ ...s, questions: withWording(s.questions, asked, questions) });
+        setScan((s) => (s ? worded(s) : s));
+        setWording(unworded(worded(scan).questions).length ? "failed" : "idle");
+        // Onto the row as it is NOW: it may have been saved again meanwhile, or be gone.
+        const now = useProposalEstimatorStore.getState().proposals.find((p) => p.id === quoteId)?.context;
+        if (now?.esther_pending?.scan) {
+          updateProposal(quoteId, {
+            context: { ...now, esther_pending: { ...now.esther_pending, scan: worded(now.esther_pending.scan) } },
+          });
+        }
+      } catch {
+        setWording("failed");
+      }
+    })();
+  }, [wording, resume, scan, updateProposal]);
   const [fileName, setFileName] = React.useState(resume?.pending.file_name ?? "");
   const [draft, setDraft] = React.useState<DetailsDraft | null>(
     resume?.pending.draft ? { ...resume.pending.draft, skipped: resume.pending.draft.skipped ?? [] } : null,
@@ -261,7 +308,7 @@ export function EstherEstimateFlow({
         })
       : null;
   const [ack, setAck] = React.useState<{ key: string; at: string } | null>(null);
-  const reviewed = Boolean(preRun && ack?.key === reviewKey(preRun));
+  const reviewed = Boolean(wording !== "busy" && preRun && ack?.key === reviewKey(preRun));
   const [zoho, setZoho] = React.useState<ProposalZohoLink | null>(resume?.zoho ?? null);
   const [lookupOpen, setLookupOpen] = React.useState(false);
   /** A draft was tried: coming back (failed / stopped) lands on the review. */
@@ -772,6 +819,14 @@ export function EstherEstimateFlow({
                   <RiskReviewPanel
                     review={preRun}
                     acknowledged={reviewed}
+                    busy={wording === "busy"}
+                    answersNote={
+                      wording === "busy"
+                        ? "Esther is wording your answers for the quote…"
+                        : wording === "failed"
+                          ? "These are your answers as given. Esther will word them for the quote when she drafts."
+                          : null
+                    }
                     onAcknowledge={(on) => setAck(on ? { key: reviewKey(preRun), at: new Date().toISOString() } : null)}
                   />
                 ) : null}

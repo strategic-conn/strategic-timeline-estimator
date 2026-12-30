@@ -94,9 +94,44 @@ export const scanResultSchema = z.object({
     }),
   ),
 });
-export type ScanResult = z.infer<typeof scanResultSchema>;
+/**
+ * A reading as the app keeps it. `said` is the sentence for the answer already
+ * given when an older reading was worded on resume; it is not in the schema
+ * Claude fills in (that one is at its size limit).
+ */
+export const savedScanSchema = scanResultSchema.extend({
+  questions: z.array(
+    scanResultSchema.shape.questions.element.extend({
+      said: z.object({ answer: z.string(), statement: z.string() }).optional(),
+    }),
+  ),
+});
+export type ScanResult = z.infer<typeof savedScanSchema>;
 export type ScanQuestion = ScanResult["questions"][number];
 export type ScanRequirement = ScanResult["requirements"][number];
+
+/** `/api/esther/statements`: wording for a reading saved before she wrote `statements`. */
+export const statementsRequestSchema = z.object({
+  summary: z.string().max(4000),
+  questions: z
+    .array(
+      z.object({
+        id: z.string().max(40),
+        question: z.string().max(1000),
+        kind: z.enum(["choice", "number", "yes_no", "text"]),
+        options: z.array(z.string().max(500)).max(10),
+        /** The answer already given, or her suggestion when there is none ("" = neither). */
+        answer: z.string().max(1000),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+export type StatementsRequest = z.infer<typeof statementsRequestSchema>;
+export const statementsResultSchema = z.object({
+  questions: z.array(z.object({ id: z.string(), said: z.string(), statements: z.array(z.string()) })),
+});
+export type StatementsResult = z.infer<typeof statementsResultSchema>;
 
 export const draftLineSchema = z.object({
   catalog_id: z.number().int().nullable(),

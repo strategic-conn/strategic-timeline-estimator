@@ -14,7 +14,7 @@ import {
 import {
   confirmedAnswersSchema,
   draftResultSchema,
-  scanResultSchema,
+  savedScanSchema,
 } from "@/lib/esther/estimate/types";
 
 export const maxDuration = 300;
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
         return null;
       }
     };
-    const scan = scanResultSchema.safeParse(json("scan"));
+    const scan = savedScanSchema.safeParse(json("scan"));
     const answers = confirmedAnswersSchema.safeParse(json("answers"));
     if (!scan.success || !answers.success) {
       throw new EstherError("bad_input", "Some answers were missing. Go back and check them.");

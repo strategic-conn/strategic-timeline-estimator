@@ -1,4 +1,4 @@
-import { quoteStatements, statementFor } from "../lib/esther/estimate/statements";
+import { quoteStatements, statementFor, unworded, withWording } from "../lib/esther/estimate/statements";
 import { expect, test } from "@playwright/test";
 
 import { createEmptyDiscoveryProject } from "../lib/discovery/constants";
@@ -74,6 +74,27 @@ test("answers to Esther's questions are listed; an assumed one is not confirmed"
   expect(quoteStatements([old], { Q1: "No" })).toEqual([]);
   // Changing an answer asks for the confirmation again.
   expect(reviewKey(estherPreRunReview(input({ extra: { Q1: "21" } })))).not.toBe(reviewKey(estherPreRunReview(input())));
+});
+
+test("an older reading is worded once: the given answer, then any other answer", () => {
+  const old = { id: "Q1", question: "Add-to-cart, or only results?", suggested: "", kind: "choice", options: ["Results only", "Full checkout"] };
+  const asked = [{ id: "Q1", question: old.question, answer: "Results only for now" }];
+  const reply = [
+    {
+      id: "Q1",
+      said: "The calculator will show results only for now.",
+      statements: ["The calculator will show results only.", "The calculator will include a full checkout.", "Add-to-cart is not included.", "The calculator will handle checkout as follows: {answer}."],
+    },
+  ];
+  expect(unworded([old])).toHaveLength(1);
+  const [q] = withWording([old], asked, reply);
+  expect(unworded([q])).toHaveLength(0);
+  expect(statementFor(q, "Results only for now")).toBe("The calculator will show results only for now.");
+  expect(statementFor(q, "Full checkout")).toBe("The calculator will include a full checkout.");
+  expect(statementFor(q, "No")).toBe("Add-to-cart is not included.");
+  expect(statementFor(q, "Ask for a quote.")).toBe("The calculator will handle checkout as follows: Ask for a quote.");
+  // A different question under the same id (another document was read) is left alone.
+  expect(withWording([{ ...old, question: "How many pages?" }], asked, reply)[0]).not.toHaveProperty("said");
 });
 
 test("guesses kept as-is, not-sure and skipped questions are listed", () => {
