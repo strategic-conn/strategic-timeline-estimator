@@ -1,4 +1,7 @@
 import { NEW_ESTIMATE_ADDONS, DEFAULT_RISK_BUFFER_PCT, formatAmount, quotePricing } from "@/lib/constants/proposal-estimator";
+import { format } from "date-fns";
+
+import { addWorkingDays, type TeamCalendar } from "@/lib/discovery/team-calendar";
 import { shortDay } from "@/lib/estimator/constraints";
 import { currentAddonRates, withPricing } from "@/lib/pricing/line-pricing";
 import type { HourlyRate } from "@/lib/pricing/hourly-rates";
@@ -159,6 +162,24 @@ export function checkFeasibility(o: Outlook, limits: { deadline?: string | null;
 
 export const tooSoonText = (deadline: string, earliest: string) =>
   `Even the smallest job can't be live by ${shortDay(deadline)}. With building, testing and the client's reviews, the earliest possible launch is ${shortDay(earliest)}.`;
+
+/**
+ * A rush job (decided 2026-12-31): above the floor, but sooner than this many
+ * working days. 7 is what an 8-hour job takes with the default 3-day client
+ * reviews. A warning to tick past, never a block — small jobs with a quick
+ * client really do go live in 2-3 days.
+ */
+export const RUSH_WORKING_DAYS = 7;
+
+/** The first deadline that isn't a rush: weekends, holidays and booked leave don't count. */
+export const rushBefore = (today: Date, cal?: TeamCalendar | null): string =>
+  format(addWorkingDays(today, RUSH_WORKING_DAYS, cal), "yyyy-MM-dd");
+
+export const isRush = (deadline: string | null | undefined, before: string | null | undefined): boolean =>
+  Boolean(before) && /^20\d{2}-\d{2}-\d{2}$/.test(deadline ?? "") && deadline! < before!;
+
+export const rushText = (deadline: string) =>
+  `${shortDay(deadline)} is less than ${RUSH_WORKING_DAYS} working days away. Even an 8-hour job usually takes that long with normal client reviews.`;
 
 export const tooLowText = (budget: number, least: number) =>
   `${formatAmount(budget)} doesn't cover even the smallest job (${formatAmount(least)}).`;

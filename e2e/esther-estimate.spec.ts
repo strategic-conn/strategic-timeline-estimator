@@ -443,6 +443,27 @@ test("Esther: drop a brief, answer what's missing, land on a reviewable estimate
   await expect(flow.getByTestId("esther-skip-confirm")).toBeVisible();
   await flow.getByRole("button", { name: "Cancel" }).click();
   await at("q:Q1");
+
+  // Any question opens in one click. Jumping past one that changes the hours
+  // is not a quiet skip: the review still asks for it and Build waits.
+  const steps = flow.getByTestId("esther-steps");
+  await steps.getByRole("button", { name: /^question 3: /i }).click();
+  await at("start_date");
+  await expect(steps.locator('[aria-current="step"]')).toHaveText("3");
+  await expect(flow.getByText("3 of 9")).toBeVisible();
+  const stepsBox = await steps.evaluate((el) => ({
+    fits: el.scrollWidth <= el.clientWidth,
+    smallest: Math.min(...[...el.querySelectorAll("button")].map((b) => b.getBoundingClientRect().height)),
+  }));
+  expect(stepsBox.fits).toBe(true);
+  expect(stepsBox.smallest).toBeGreaterThanOrEqual(24);
+  await steps.getByRole("button", { name: /^review$/i }).click();
+  await at("review");
+  await expect(flow.getByTestId("esther-missing")).toContainText("question 9");
+  await expect(flow.getByRole("button", { name: /build my estimate/i })).toBeDisabled();
+  await expect(flow.locator('[data-review="q:Q1"]')).toContainText("Needs an answer");
+  await steps.getByRole("button", { name: /^question 9: /i }).click();
+  await at("q:Q1");
   await flow.getByRole("radio", { name: "Not sure — assume Up to 10" }).click();
 
   // The review: everything she'll use, found answers included.
@@ -600,8 +621,14 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
     buffer: Buffer.from("Sunrise Bakery wants a new WordPress site to replace our old site, with order cakes online."),
   });
   await flow.getByTestId("esther-constraint").getByRole("checkbox", { name: /^scope/i }).click();
+  // Scope fixed but requirements missing: she doesn't start; it can only be saved for later.
+  const readIt = flow.getByRole("button", { name: /let esther read it/i });
   await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^no$/i }).click();
-  await flow.getByRole("button", { name: /let esther read it/i }).click();
+  await expect(flow.getByTestId("scope-gate-note")).toBeVisible();
+  await expect(readIt).toBeDisabled();
+  await expect(flow.getByTestId("esther-save-later-drop")).toBeEnabled();
+  await flow.getByTestId("esther-constraint").getByRole("radio", { name: /^yes$/i }).click();
+  await readIt.click();
   const step = flow.getByTestId("esther-step");
   await expect(step).toHaveAttribute("data-step", "intro", { timeout: 15_000 });
   await flow.getByRole("button", { name: /let's go/i }).click();
@@ -621,7 +648,7 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
     expect(rows).toHaveLength(1);
     expect(rows[0].line_items).toEqual([]);
     expect(rows[0].context.esther_pending.file_name).toBe("bakery-brief.txt");
-    expect(rows[0].context.esther_pending.constraint).toMatchObject({ keys: ["scope"], requirements_complete: false });
+    expect(rows[0].context.esther_pending.constraint).toMatchObject({ keys: ["scope"], requirements_complete: true });
     expect(rows[0].context.esther_pending.step).toBe("details");
     expect(rows[0].context.esther_pending.at).toBe(savedAt);
     await expect(page.getByText("Waiting for your answers").first()).toBeVisible();
@@ -632,6 +659,16 @@ test("Esther: save and finish later keeps her reading and reopens at the questio
     await page.getByTestId("esther-pending").getByRole("button", { name: /continue with esther/i }).click();
     await expect(step).toHaveAttribute("data-step", savedAt!);
   } finally {
+    // Deleting the row directly skips the app's own file cleanup, so remove the kept brief too.
+    const kept = rows.map((r: { context: { esther_pending?: { file_path?: string } } }) => r.context.esther_pending?.file_path).filter(Boolean);
+    if (kept.length) {
+      const gone = await fetch(`${sbUrl}/storage/v1/object/esther-documents`, {
+        method: "DELETE",
+        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: kept }),
+      });
+      expect.soft(gone.ok, "the kept test brief is removed from Storage").toBe(true);
+    }
     for (const id of ids) {
       await fetch(`${sbUrl}/rest/v1/proposals?id=eq.${id}`, {
         method: "DELETE",
@@ -801,8 +838,14 @@ for (const c of [
     const earliest = (await deadline.getAttribute("min"))!;
     expect(earliest > todayIso()).toBe(true);
     await deadline.fill(earliest);
+    // Possible, but under 7 working days: a rush job has to be ticked, per date.
+    const rush = flow.getByTestId("deadline-rush");
+    await expect(rush).toContainText("less than 7 working days away");
+    await expect(read).toBeDisabled();
+    await rush.getByRole("checkbox").click();
     await expect(read).toBeEnabled();
     await deadline.fill("2035-03-15");
+    await expect(rush).toHaveCount(0);
     await read.click();
     // name, client, start, review, blackout, regulated, goal, Q1 (+ the deadline when they disagree)
     await expect(flow.getByText(`I have ${c.asked ? 9 : 8} quick questions`)).toBeVisible({ timeout: 15_000 });
@@ -855,6 +898,7 @@ test("Esther: a deadline and budget her rough estimate can't fit stop her before
   await budget.fill("2000");
   const earliest = (await deadline.getAttribute("min"))!;
   await deadline.fill(earliest);
+  await flow.getByTestId("deadline-rush").getByRole("checkbox").click();
   await read.click();
 
   // Her rough estimate, and she stops.

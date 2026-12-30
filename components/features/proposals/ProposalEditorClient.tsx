@@ -111,6 +111,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { formatLaunchDay, useQuoteSchedule } from "@/hooks/useQuoteSchedule";
+import { useRushBefore } from "@/hooks/useFeasibility";
 import { useTeamCalendar } from "@/hooks/useTeamCalendar";
 import {
   TIER_OPTIONS,
@@ -290,6 +291,7 @@ export function ProposalEditorClient({
   const { canExportProposals, role } = usePermissions();
   // Booked time off, folded into every timeline this page draws.
   const teamCalendar = useTeamCalendar();
+  const rushBefore = useRushBefore();
   const router = useRouter();
   const projects = useProjectsStore((s) => s.projects);
   const projectsLoaded = useProjectsStore((s) => s.loaded);
@@ -719,6 +721,7 @@ export function ProposalEditorClient({
       ? guidedPreRunReview(quote.discovery, scopeResult?.risk.flags ?? [], constraintsOf(quote), {
           deadline: quote.schedule_plan?.hard_deadline ?? null,
           budget: budgetOf(quote),
+          rushBefore,
         })
       : null;
 

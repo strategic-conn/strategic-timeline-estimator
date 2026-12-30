@@ -701,8 +701,10 @@ constraints = exactly the old behaviour; Zoho-import estimates don't ask it yet.
    requirements_complete, strategy}`; `constraintPrompt` tells her what's
    fixed and to estimate honestly, flagging a likely conflict as an open
    question rather than shrinking hours; `contextFromAnswers` /
-   `schedulePlanFromAnswers` save it. Scope + No: she reads, Build waits,
-   "Save and finish later" keeps the answer.
+   `schedulePlanFromAnswers` save it. **Scope + No: she doesn't
+   read either** (2026-12-31; Let Esther read it / Continue is disabled, only
+   "Save and finish later" works and keeps the answer). Build still checks it
+   too, for estimates saved mid-questions before that.
 
 **Risks & assumptions before anything is built** (2026-12-21,
 `lib/estimator/pre-run-review.ts`, pure, `e2e/pre-run-review.spec.ts`). The
@@ -749,6 +751,15 @@ team store has loaded.
    holds back **Let Esther read it** and the New-estimate dialog's **Create and
    open**, naming the earliest date (`DeadlineInput earliest`). No override.
    Setup / Adjust don't check it.
+ - **Rush jobs (2026-12-31):** above the floor but under **7 working days**
+   away (`RUSH_WORKING_DAYS`, `rushBefore` — weekends, holidays and booked leave
+   don't count), the same two screens show an amber warning and wait for **"It's
+   a rush job, continue"**, ticked per date (`ConstraintDraft.rushFor`). A
+   warning, not a block: 7 is what an 8-hour job takes with 3-day client
+   reviews, but small jobs with a quick client go live in 2-3. A rush deadline
+   leads the risks confirmed before Esther drafts / Generate line items
+   (derived from the date, `constraintRisks`); a straight-to-line-items
+   estimate has no such list. Setup / Adjust don't ask.
  - **The rough estimate (after she reads, before any question):** the scan
    returns `rough_hours`; `EstherOutlook` on her intro shows it as a ±30% range
    of hours, price (10% buffer included) and launch (fastest plan when there's
@@ -1229,7 +1240,7 @@ in one dialog, **nothing written until the end**:
     the dark theme's `--primary` is too dark to read as text on the dialog. **Stop** aborts the request.
  3. **A conversation with Esther** (`EstherDetails`, changed 2026-11-24 from
     one long scrolling form): her bubble says what she read, then ONE question
-    per screen with a progress bar — name, client, then only what she guessed
+    per screen under a row of numbered steps — name, client, then only what she guessed
     or didn't find (each says so: "I couldn't find this" / "This is my guess",
     with the client's words), then her own questions. Her own choice
     questions always take a typed answer, and a yes/no-style one always offers
@@ -1242,6 +1253,12 @@ in one dialog, **nothing written until the end**:
     name Esther found; typed in demo mode), platform, start, deadline, review
     time, blackout, starting point, regulated (+ type). Esther's own questions are
     optional: "Not sure" = she assumes and writes the assumption.
+    **The numbers are buttons** (2026-12-31, `esther-steps`): any question, or
+    **Review**, opens in one click (filled = here, tinted = answered, dashed =
+    not yet). Jumping never counts as a skip: a question of hers that changes
+    the hours or dates and was jumped past shows "Needs an answer" on the
+    review and holds Build ("Still to answer: question 9") until it's answered
+    or skipped with the usual "Are you sure?".
  4. **Drafting** — `POST /api/esther/draft`: same document + the scan + the
     confirmed answers + this platform's catalog → lines (catalog rows by id,
     or custom lines), assumptions, open questions.

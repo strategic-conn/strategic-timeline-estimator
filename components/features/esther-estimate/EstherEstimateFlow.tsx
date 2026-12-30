@@ -47,6 +47,7 @@ import {
   ConstraintFields,
   EMPTY_CONSTRAINT,
   type ConstraintDraft,
+  rushOf,
 } from "@/components/features/proposals/ProjectConstraint";
 import {
   constraintAnswersMissing,
@@ -63,8 +64,8 @@ import type { DealBreakers } from "@/lib/estimator/deal-breakers";
 import { EstherDetails, initialDraft, toConfirmed, type DetailsDraft } from "./EstherDetails";
 import { EstherMagic } from "./EstherMagic";
 import { EstherOutlook } from "./EstherOutlook";
-import { useFloor, useOutlook } from "@/hooks/useFeasibility";
-import { checkFeasibility, tooLowText } from "@/lib/estimator/feasibility";
+import { useFloor, useOutlook, useRushBefore } from "@/hooks/useFeasibility";
+import { checkFeasibility, isRush, tooLowText } from "@/lib/estimator/feasibility";
 import { loadEstherDocument, removeEstherDocument, storeEstherDocument } from "@/lib/esther/estimate/documents";
 import { RiskReviewPanel } from "@/components/features/proposals/RiskReview";
 import { estherPreRunReview, reviewKey } from "@/lib/estimator/pre-run-review";
@@ -267,6 +268,8 @@ export function EstherEstimateFlow({
   const floor = useFloor(open);
   const budgetCap = dealBreakers.picked.includes("budget") ? (dealBreakers.budget_cap ?? null) : null;
   const tooSoon = Boolean(givenDeadline && floor?.launch && givenDeadline < floor.launch);
+  const rushBefore = useRushBefore();
+  const rushUnconfirmed = isRush(givenDeadline, rushBefore) && constraint.rushFor !== givenDeadline;
   const tooLow = Boolean(budgetCap && floor && budgetCap < floor.price);
   // A deadline already past is asked about in the conversation, not judged here.
   const deadline = draft?.hard_deadline && !isPastDay(draft.hard_deadline) ? draft.hard_deadline : null;
@@ -305,6 +308,7 @@ export function EstherEstimateFlow({
           constraints: constraint.constraints,
           budget: dealBreakers.budget_cap ?? null,
           outlook: outlookCheck?.messages,
+          rushBefore,
         })
       : null;
   const [ack, setAck] = React.useState<{ key: string; at: string } | null>(null);
@@ -372,8 +376,11 @@ export function EstherEstimateFlow({
   const canRead =
     (pasteMode ? pasted.trim().length >= 40 : Boolean(file)) && !dealIncomplete &&
     constraintGaps.length === 0 &&
+    // Scope is fixed but not all in: reading now would be paid for twice.
+    !scopeBlocked &&
     typedDeadline === givenDeadline &&
     !tooSoon &&
+    !rushUnconfirmed &&
     !tooLow;
   const currentKey = documentKey(file, pasteMode ? pasted : null, note);
   const alreadyRead = Boolean(scan && draft && readKey === currentKey);
@@ -720,6 +727,7 @@ export function EstherEstimateFlow({
                   idPrefix="esther-constraint"
                   hideBudget
                   earliest={floor?.launch}
+                  rushBefore={rushBefore}
                 />
                 {constraintGaps.length ? (
                   <p className="text-xs text-muted-foreground">{`Still needed: ${constraintGaps.join(", ")}.`}</p>
@@ -743,6 +751,7 @@ export function EstherEstimateFlow({
                       : {
                           value: constraint.deadline,
                           earliest: floor?.launch,
+                          rush: rushOf(constraint, rushBefore, (rushFor) => setConstraintDraft((c) => ({ ...c, rushFor }))),
                           onChange: (iso) => setConstraintDraft((c) => ({ ...c, deadline: iso })),
                         }
                   }

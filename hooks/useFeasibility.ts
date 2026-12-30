@@ -2,7 +2,8 @@
 
 import * as React from "react";
 
-import { floorOf, outlookOf, type Outlook, type RoughFigure } from "@/lib/estimator/feasibility";
+import { useTeamCalendar } from "@/hooks/useTeamCalendar";
+import { floorOf, outlookOf, rushBefore, type Outlook, type RoughFigure } from "@/lib/estimator/feasibility";
 import { DEFAULT_PLATFORM } from "@/lib/proposal-catalog";
 import { useAvailabilityStore } from "@/store/availability-store";
 import { useHourlyRatesStore } from "@/store/hourly-rates-store";
@@ -31,6 +32,13 @@ export function useFloor(enabled = true): RoughFigure | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- what the forecast reads
     [loaded, enabled, rates, members, tasks, leave, sprintWeeks],
   );
+}
+
+/** A deadline before this day is a rush job. Null until the team has loaded. */
+export function useRushBefore(): string | null {
+  const loaded = useTeamStore((s) => s.loaded);
+  const calendar = useTeamCalendar();
+  return React.useMemo(() => (loaded ? rushBefore(new Date(), calendar) : null), [loaded, calendar]);
 }
 
 /** The rough estimate from Esther's reading, before she asks or drafts anything. */

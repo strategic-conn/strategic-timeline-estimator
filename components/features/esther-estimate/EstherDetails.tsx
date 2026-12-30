@@ -407,7 +407,7 @@ export function EstherDetails({
   const setConfirmSkip = (on: boolean) => setConfirmSkipAt(on ? at : null);
   const matters = (s: StepId) => s.startsWith("q:") && questionMatters(questionById.get(s.slice(2)));
   const next = () => {
-    if (matters(at) && !answeredValue(at, draft) && !draft.skipped.includes(at.slice(2))) return setConfirmSkip(true);
+    if (unresolved(at)) return setConfirmSkip(true);
     goNext();
   };
   const confirmTheSkip = () => {
@@ -435,7 +435,18 @@ export function EstherDetails({
     advanceTimer.current = setTimeout(goNext, 380);
   };
 
-  const missing = [...missingAnswers(draft, zoho, deadlineRequired), ...blockedBy];
+  // Progress counts questions only (not the hello or the review).
+  const questions: StepId[] = path.filter((s) => s !== "intro" && s !== "review");
+  const qIndex = questions.indexOf(at);
+
+  /** Jumped past: changes the hours or dates, but neither answered nor knowingly skipped. */
+  const unresolved = (s: StepId) => matters(s) && !answeredValue(s, draft) && !draft.skipped.includes(s.slice(2));
+
+  const missing = [
+    ...missingAnswers(draft, zoho, deadlineRequired),
+    ...questions.filter(unresolved).map((s) => `question ${questions.indexOf(s) + 1}`),
+    ...blockedBy,
+  ];
 
   /** Whether this screen's answer lets Next go (optional ones always do). */
   const answered = (s: StepId): boolean => {
@@ -459,9 +470,22 @@ export function EstherDetails({
     }
   };
 
-  // Progress counts questions only (not the hello or the review).
-  const questions = path.filter((s) => s !== "intro" && s !== "review");
-  const qIndex = (questions as StepId[]).indexOf(at);
+  /** Straight to any question. Nothing is lost: Build waits for whatever was jumped past. */
+  const jumpTo = (s: StepId) => {
+    setFromReview(false);
+    setConfirmSkip(false);
+    setAt(s);
+  };
+  const stepLabel = (s: StepId): string =>
+    s === "name"
+      ? "Estimate name"
+      : s === "client"
+        ? "Client"
+        : s.startsWith("q:")
+          ? (questionById.get(s.slice(2))?.question ?? "")
+          : QUESTION[s as FieldKey].short;
+  const stepDone = (s: StepId) =>
+    answered(s) && (answeredValue(s, draft) || (s.startsWith("q:") && draft.skipped.includes(s.slice(2))));
 
   const display = (k: FieldKey): string => {
     switch (k) {
@@ -696,7 +720,7 @@ export function EstherDetails({
             row(
               q.question,
               draft.extra[q.id]?.trim() ||
-                (draft.skipped.includes(q.id) ? "Skipped — won't change the hours or dates" : "Not sure — Esther will assume"),
+                (unresolved(`q:${q.id}`) ? "—" : draft.skipped.includes(q.id) ? "Skipped — won't change the hours or dates" : "Not sure — Esther will assume"),
               `q:${q.id}`,
             ),
           )}
@@ -855,16 +879,50 @@ export function EstherDetails({
         data-testid="esther-step"
         data-step={at}
       >
-        {qIndex >= 0 && !fromReview ? (
-          <div className="flex items-center gap-3" aria-label={`Question ${qIndex + 1} of ${questions.length}`}>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-primary to-chart-2 transition-[width] duration-300"
-                style={{ width: `${((qIndex + 1) / questions.length) * 100}%` }}
-              />
-            </div>
-            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{`${qIndex + 1} of ${questions.length}`}</span>
-          </div>
+        {at !== "intro" ? (
+          <nav aria-label="Questions" className="flex flex-wrap items-center gap-1.5" data-testid="esther-steps">
+            {questions.map((s, i) => {
+              const done = stepDone(s);
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => jumpTo(s)}
+                  aria-current={s === at ? "step" : undefined}
+                  aria-label={`Question ${i + 1}: ${stepLabel(s)}${done ? " (answered)" : ""}`}
+                  title={stepLabel(s)}
+                  className={cn(
+                    "size-7 rounded-full border text-xs font-medium tabular-nums transition-colors pointer-coarse:size-8",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    s === at
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : done
+                        ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 dark:text-indigo-300"
+                        : "border-dashed border-muted-foreground/50 text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => jumpTo("review")}
+              aria-current={at === "review" ? "step" : undefined}
+              className={cn(
+                "h-7 rounded-full border px-3 text-xs font-medium transition-colors pointer-coarse:h-8",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                at === "review"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-muted-foreground hover:bg-muted",
+              )}
+            >
+              Review
+            </button>
+            {qIndex >= 0 ? (
+              <span className="ml-auto text-xs tabular-nums text-muted-foreground">{`${qIndex + 1} of ${questions.length}`}</span>
+            ) : null}
+          </nav>
         ) : null}
         <div key={at} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
           {body}

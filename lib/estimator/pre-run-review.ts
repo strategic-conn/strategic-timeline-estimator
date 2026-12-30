@@ -2,6 +2,7 @@ import { format, parseISO } from "date-fns";
 
 import { groupAssumptions } from "@/lib/estimator/assumption-groups";
 import { hasCost, hasScope, hasTime } from "@/lib/estimator/constraints";
+import { RUSH_WORKING_DAYS, isRush } from "@/lib/estimator/feasibility";
 import type { ConstraintKey } from "@/types/proposal.types";
 import { scopeAssumptions } from "@/lib/discovery/engine";
 import { assumedAssumptions, unresolvedRows } from "@/lib/discovery/unresolved";
@@ -50,10 +51,14 @@ const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 /** What the ticked constraints add, for both paths. */
 export function constraintRisks(
   keys: ConstraintKey[] | null | undefined,
-  { deadline, budget }: { deadline?: string | null; budget?: number | null } = {},
+  { deadline, budget, rushBefore }: { deadline?: string | null; budget?: number | null; rushBefore?: string | null } = {},
 ): string[] {
   const list = keys ?? [];
   const out: string[] = [];
+  if (isRush(deadline, rushBefore))
+    out.push(
+      `Rush job: the deadline (${day(deadline!)}) is less than ${RUSH_WORKING_DAYS} working days away. Normal client reviews alone could push the launch past it.`,
+    );
   if (hasTime(list) && hasScope(list) && hasCost(list))
     out.push("Time, scope and budget are all fixed — there is no room to absorb a surprise. Any change needs the client's approval.");
   if (hasTime(list))
@@ -109,6 +114,8 @@ export interface EstherReviewInput {
   budget?: number | null;
   /** Where the rough estimate misses, or barely meets, the deadline or budget. */
   outlook?: string[];
+  /** A deadline before this day is a rush job (`rushBefore`). */
+  rushBefore?: string | null;
 }
 
 const GUESS_LABEL: Record<string, string> = {
@@ -175,7 +182,7 @@ export function estherPreRunReview(i: EstherReviewInput): PreRunReview {
   if (a.starting_point === "change")
     risks.push("Changes to a live site: the existing code and setup are unknown until a developer looks.");
   if (a.blackout) risks.push(`Blackout periods${a.blackout_notes.trim() ? ` (${a.blackout_notes.trim()})` : ""}: work or reviews pause, which pushes the launch.`);
-  risks.push(...constraintRisks(i.constraints, { deadline: a.hard_deadline, budget: i.budget }));
+  risks.push(...constraintRisks(i.constraints, { deadline: a.hard_deadline, budget: i.budget, rushBefore: i.rushBefore }));
 
   return { assumptions, answers: answered, risks };
 }
@@ -186,7 +193,7 @@ export function guidedPreRunReview(
   p: DiscoveryProject,
   flags: RiskFlag[],
   constraints: ConstraintKey[] | null,
-  { deadline, budget }: { deadline?: string | null; budget?: number | null } = {},
+  { deadline, budget, rushBefore }: { deadline?: string | null; budget?: number | null; rushBefore?: string | null } = {},
 ): PreRunReview {
   const assumed = assumedAssumptions(p);
   // The generated "still to confirm" lines (minus the assumed ones, listed already).
@@ -199,7 +206,7 @@ export function guidedPreRunReview(
       .filter((r) => r.entry.kind === "skipped")
       .map((r) => `Skipped: "${r.q.label}" — ${r.entry.by} marked it as not changing the hours or dates.`),
     ...flags.map((f) => f.label),
-    ...constraintRisks(constraints, { deadline, budget }),
+    ...constraintRisks(constraints, { deadline, budget, rushBefore }),
   ];
   return { assumptions, risks };
 }

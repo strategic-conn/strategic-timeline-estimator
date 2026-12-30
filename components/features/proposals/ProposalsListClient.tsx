@@ -101,7 +101,8 @@ import type {
 } from "@/types/proposal.types";
 import { tourAnchor } from "@/lib/tours/ids";
 import { AppHelp } from "@/components/common/app-help";
-import { useFloor } from "@/hooks/useFeasibility";
+import { isRush } from "@/lib/estimator/feasibility";
+import { useFloor, useRushBefore } from "@/hooks/useFeasibility";
 import { EstimateChooser } from "@/components/features/esther-estimate/EstimateChooser";
 import { EstherEstimateFlow } from "@/components/features/esther-estimate/EstherEstimateFlow";
 import {
@@ -188,7 +189,14 @@ export function ProposalsListClient() {
   // The project constraints (any of Time / Scope / Cost, or None) — required on every new estimate.
   const floor = useFloor(createOpen);
   const [newConstraint, setNewConstraint] = React.useState<ConstraintDraft>(EMPTY_CONSTRAINT);
+  const rushBefore = useRushBefore();
   const constraintGaps = constraintMissing(newConstraint, floor);
+  if (
+    newConstraint.constraints?.includes("time") &&
+    isRush(newConstraint.deadline, rushBefore) &&
+    newConstraint.rushFor !== newConstraint.deadline
+  )
+    constraintGaps.push("confirmation that it's a rush job");
   const [newPlatform, setNewPlatform] =
     React.useState<ProposalPlatform>(DEFAULT_PLATFORM);
   const [deleteTarget, setDeleteTarget] = React.useState<ClientQuote | null>(
@@ -779,7 +787,7 @@ export function ProposalsListClient() {
               <p className="-mt-1 text-xs text-muted-foreground">
                 Tick every one that applies. It decides who gets each task, and the estimate is checked against each one. Required.
               </p>
-              <ConstraintFields earliest={floor?.launch} value={newConstraint} onChange={setNewConstraint} idPrefix="new-constraint" />
+              <ConstraintFields earliest={floor?.launch} rushBefore={rushBefore} value={newConstraint} onChange={setNewConstraint} idPrefix="new-constraint" />
             </div>
             <div className="grid gap-2">
               <span id="quote-mode-label" className="text-sm font-medium">

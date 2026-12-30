@@ -66,6 +66,8 @@ export type ConstraintDraft = {
   budget: number | null;
   requirementsComplete: boolean | null;
   strategy: ScheduleStrategy | null;
+  /** The deadline knowingly accepted as a rush job; another date asks again. */
+  rushFor?: string | null;
 };
 
 export const EMPTY_CONSTRAINT: ConstraintDraft = {
@@ -75,6 +77,13 @@ export const EMPTY_CONSTRAINT: ConstraintDraft = {
   requirementsComplete: null,
   strategy: null,
 };
+
+/** The rush warning's state for this draft's deadline (`DeadlineInput rush`). */
+export const rushOf = (d: ConstraintDraft, before: string | null, onChange: (rushFor: string | null) => void) => ({
+  before,
+  accepted: d.rushFor === d.deadline,
+  onAccept: (on: boolean) => onChange(on ? d.deadline : null),
+});
 
 /** `floor`: the smallest job's launch and price (`useFloor`) — nothing below it can be met. */
 export const constraintMissing = (d: ConstraintDraft, floor?: RoughFigure | null) =>
@@ -171,6 +180,7 @@ export function ConstraintFields({
   idPrefix = "constraint",
   hideBudget = false,
   earliest,
+  rushBefore,
 }: {
   value: ConstraintDraft;
   onChange: (next: ConstraintDraft) => void;
@@ -180,6 +190,8 @@ export function ConstraintFields({
   hideBudget?: boolean;
   /** New estimates only: the earliest launch any job could have. */
   earliest?: string | null;
+  /** New estimates only: a deadline before this day asks for the rush-job tick. */
+  rushBefore?: string | null;
 }) {
   const list = value.constraints;
   const set = (patch: Partial<ConstraintDraft>) => onChange({ ...value, ...patch });
@@ -223,6 +235,7 @@ export function ConstraintFields({
             value={value.deadline}
             disabled={disabled}
             earliest={earliest}
+            rush={rushBefore ? rushOf(value, rushBefore, (rushFor) => set({ rushFor })) : undefined}
             onChange={(deadline) => set({ deadline })}
           />
         </div>

@@ -5,8 +5,8 @@
     "subtitle": "Every actor, route, store, Supabase table, trigger, realtime channel and external service — and the flows that connect them. Pick a flow to trace the path; click any node to see its files.",
     "stack": "Next.js 16 (App Router) · React 19 · TypeScript · Zustand 5 (synced-store bridge) · Supabase (Auth · Postgres · RLS · Realtime · Storage) · Zoho CRM (OAuth2, read + 3 allow-listed writes) · PBS billing (create-only) · Tailwind 4 / shadcn",
     "repoRoot": "timeline-estimator-project-management-tool",
-    "mappedFrom": "Static code analysis of app/, store/, hooks/, lib/, components/, supabase/migrations/ (56 migrations).",
-    "dateMapped": "2026-12-15",
+    "mappedFrom": "Static code analysis of app/, store/, hooks/, lib/, components/, supabase/migrations/ (57 migrations).",
+    "dateMapped": "2026-12-31",
     "modeSwitch": "isSupabaseConfigured (lib/supabase/config.ts): NEXT_PUBLIC_SUPABASE_* present -> live Supabase (this map); absent -> Zustand + localStorage demo with DUMMY_* seeds.",
     "redirects": [
       "/tasks -> /projects",
@@ -1593,7 +1593,7 @@
       "layer": "surfaces",
       "label": "Let Esther estimate",
       "sub": "New estimate → Esther",
-      "purpose": "Drop a PDF/.docx/.xlsx/.csv/.txt (≤4 MB) or paste a scope → Esther reads it (scan) → coordinator answers what was guessed or missing, one question per screen as a conversation with Esther, ending on a review of every answer (EstherDetails) → Esther drafts lines against the platform catalog → one estimate saved (lines + context + schedule_plan) and opened on Line items with a \"Drafted by Esther\" card. Nothing written before the end.",
+      "purpose": "Drop a PDF/.docx/.xlsx/.csv/.txt (≤4 MB) or paste a scope, tick the project constraints → a deadline or budget no job could meet is refused before she reads → Esther reads it (scan) and shows a rough range of hours, price and launch (EstherOutlook), stopping when even the low end misses → coordinator answers what was guessed or missing, one question per screen as a conversation with Esther (numbered steps open any question in one click; one jumped past that changes hours or dates holds Build), ending on a review of every answer plus the risks and assumptions to confirm (EstherDetails, RiskReviewPanel) → Esther drafts lines against the platform catalog → one estimate saved (lines + context + schedule_plan) and opened on Line items with a \"Drafted by Esther\" card. Nothing written before the end unless the coordinator presses Save and finish later (placeholder estimate + the file in esther-documents).",
       "files": [
         "components/features/esther-estimate/EstherEstimateFlow.tsx",
         "components/features/esther-estimate/EstherDetails.tsx",
@@ -1603,7 +1603,10 @@
         "components/features/esther-estimate/EstherFace.tsx",
         "components/features/esther-estimate/EstherReferencesCard.tsx",
         "app/api/esther/references/route.ts",
-        "lib/esther/estimate/references.ts"
+        "lib/esther/estimate/references.ts",
+        "components/features/esther-estimate/EstherOutlook.tsx",
+        "components/features/proposals/RiskReview.tsx",
+        "lib/esther/estimate/documents.ts"
       ],
       "flags": {
         "gated": "admin/manager"
@@ -1612,13 +1615,14 @@
     {
       "id": "api-esther",
       "layer": "bridge",
-      "label": "/api/esther (+ /scan, /draft)",
+      "label": "/api/esther (+ /scan, /draft, /statements)",
       "sub": "server routes, maxDuration 300",
-      "purpose": "GET = is Esther set up (ANTHROPIC_API_KEY). POST scan/draft: requireZohoReader tier (admin+manager), read the document (PDF native block, .docx via mammoth), call Claude with structured outputs (Zod → apiSchema), adaptive thinking, fallbacks: default, cached system+document. Writes nothing.",
+      "purpose": "GET = is Esther set up (ANTHROPIC_API_KEY). POST scan/draft: requireZohoReader tier (admin+manager), read the document (PDF native block, .docx via mammoth), call Claude with structured outputs (Zod → apiSchema), adaptive thinking, fallbacks: default, cached system+document. Writes nothing. POST /statements: words the answers of a reading saved before Esther wrote statements (no document, low effort, asked once and kept on the waiting estimate).",
       "files": [
         "app/api/esther/route.ts",
         "app/api/esther/scan/route.ts",
         "app/api/esther/draft/route.ts",
+        "app/api/esther/statements/route.ts",
         "lib/esther/estimate/server.ts",
         "lib/esther/estimate/api-schema.ts"
       ]
@@ -1639,7 +1643,7 @@
       "id": "x-anthropic",
       "layer": "external",
       "label": "Anthropic Claude API",
-      "sub": "scan: claude-sonnet-5-5 · draft: claude-opus-5-5",
+      "sub": "scan: claude-sonnet-5-5 · draft: claude-opus-5-5 · statements: claude-sonnet-5-5",
       "purpose": "Reads the client document and drafts the estimate for \"Let Esther estimate\". Server-only key (ANTHROPIC_API_KEY); the document is sent to Anthropic.",
       "files": [
         "lib/esther/estimate/server.ts"
@@ -1677,6 +1681,31 @@
       "files": [
         "supabase/migrations/0056_estimate_reviews.sql",
         "lib/estimator/review.ts"
+      ]
+    },
+    {
+      "id": "rt-esther-documents",
+      "layer": "rt",
+      "label": "Storage: esther-documents bucket",
+      "sub": "0057 · private",
+      "purpose": "The client's file while an Esther estimate waits (Save and finish later). Private, 4MB, admin + manager only with two-factor satisfied. Path <random uuid>/<file>, kept on proposals.context.esther_pending.file_path. Deleted once Esther drafts or the waiting estimate is deleted.",
+      "files": [
+        "supabase/migrations/0057_esther_documents_storage.sql",
+        "lib/esther/estimate/documents.ts"
+      ]
+    },
+    {
+      "id": "l-constraints",
+      "layer": "bridge",
+      "label": "estimator/constraints + feasibility + pre-run-review",
+      "sub": "pure",
+      "purpose": "constraintsOf / checkConstraints: Time, Scope, Cost against the real plan and price, with alternatives. feasibility: the smallest possible job (floor) and Esther's rough range, run through the app's own pricing and people plan. pre-run-review: the risks and assumptions confirmed before anything is built.",
+      "files": [
+        "lib/estimator/constraints.ts",
+        "lib/estimator/feasibility.ts",
+        "lib/estimator/pre-run-review.ts",
+        "hooks/useFeasibility.ts",
+        "components/features/proposals/ProjectConstraint.tsx"
       ]
     }
   ],
@@ -3000,6 +3029,21 @@
       "from": "api-reviews",
       "to": "t-proposals",
       "label": "title/platform only"
+    },
+    {
+      "from": "s-esther-estimate",
+      "to": "rt-esther-documents",
+      "label": "Save and finish later: keep / load / delete the file"
+    },
+    {
+      "from": "s-esther-estimate",
+      "to": "l-constraints",
+      "label": "floor, rough range, risks"
+    },
+    {
+      "from": "s-proposals",
+      "to": "l-constraints",
+      "label": "constraints, alternatives"
     }
   ],
   "flows": [
@@ -4541,7 +4585,7 @@
       "id": "f-est-esther",
       "name": "Let Esther estimate",
       "actor": "Admin / Manager",
-      "summary": "Document → Esther scan → coordinator confirms → Esther draft → saved estimate, reviewed like any other (custom lines to confirm, Before you send).",
+      "summary": "Constraints checked → document → Esther scan → rough range → coordinator answers and confirms the risks → Esther draft → saved estimate, reviewed like any other (custom lines to confirm, Before you send).",
       "steps": [
         {
           "n": 1,
@@ -4555,6 +4599,16 @@
         {
           "n": 2,
           "from": "s-esther-estimate",
+          "to": "l-constraints",
+          "action": "Constraints, deadline and budget: anything the smallest job can't meet is refused before a token is spent",
+          "files": [
+            "lib/estimator/feasibility.ts",
+            "hooks/useFeasibility.ts"
+          ]
+        },
+        {
+          "n": 3,
+          "from": "s-esther-estimate",
           "to": "api-esther",
           "action": "POST /api/esther/scan with the file (or pasted text)",
           "files": [
@@ -4562,7 +4616,7 @@
           ]
         },
         {
-          "n": 3,
+          "n": 4,
           "from": "api-esther",
           "to": "x-anthropic",
           "action": "Claude returns fields with sources, requirements, questions",
@@ -4571,7 +4625,16 @@
           ]
         },
         {
-          "n": 4,
+          "n": 5,
+          "from": "s-esther-estimate",
+          "to": "l-constraints",
+          "action": "Rough range of hours, price and launch; she stops when even the low end misses",
+          "files": [
+            "components/features/esther-estimate/EstherOutlook.tsx"
+          ]
+        },
+        {
+          "n": 6,
           "from": "a-manager",
           "to": "s-esther-estimate",
           "action": "Answers what was guessed or missing; picks the client in Zoho",
@@ -4580,7 +4643,17 @@
           ]
         },
         {
-          "n": 5,
+          "n": 7,
+          "from": "a-manager",
+          "to": "s-esther-estimate",
+          "action": "Confirms the risks and assumptions (context.esther.review_ack), or saves to finish later",
+          "files": [
+            "components/features/proposals/RiskReview.tsx",
+            "lib/estimator/pre-run-review.ts"
+          ]
+        },
+        {
+          "n": 8,
           "from": "s-esther-estimate",
           "to": "api-esther",
           "action": "POST /api/esther/draft (document + scan + answers + catalog)",
@@ -4589,7 +4662,7 @@
           ]
         },
         {
-          "n": 6,
+          "n": 9,
           "from": "s-esther-estimate",
           "to": "l-esther-build",
           "action": "linesFromDraft / contextFromAnswers / schedulePlanFromAnswers",
@@ -4598,7 +4671,7 @@
           ]
         },
         {
-          "n": 7,
+          "n": 10,
           "from": "s-esther-estimate",
           "to": "st-proposals",
           "action": "createEstimateFromEsther inserts one row (awaited), then opens the editor",
@@ -4794,11 +4867,14 @@
     "Device/browser audit 2026-11-12 (375/768/1280; Chrome, Edge, WebKit): touch targets >=24px (44px phone header), hover-reveal only under pointer-fine, sheet width overrides need the data-[side=...] prefix (sheet.tsx sets data-[side=right]:w-3/4), WorkspacePageHeader has no margin (parents use gap-6), sprint board/backlog link back to the project.",
     "Review -> Timeline on an estimate draws the people plan task by task with GanttClient's plan prop (same chart as the project page); each task's planned risk-buffer hours are its amber striped bar end. Manual keeps DiscoveryGantt.",
     "Esther output is trusted for shape only: catalog lines take name/hours/role from the catalog, unknown ids become custom lines, custom hours are clamped and start unconfirmed, and PM/QA lines come from missingRoleLine — never from the model (lib/esther/estimate/build.ts).",
-    "\"Let Esther estimate\" writes nothing until the end: scan and draft routes are read-only, and the estimate is inserted once (awaited) before the editor opens.",
+    "\"Let Esther estimate\" writes nothing until the end (except an explicit Save and finish later): scan and draft routes are read-only, and the estimate is inserted once (awaited) before the editor opens.",
     "Esther never sends a past estimate title or client name to Anthropic: past estimates are numbered and every line is scrubbed (lib/esther/estimate/history.ts anonymize). Only approved estimates and done tasks with logged time are used as reference.",
     "Estimate review: reviewers never read proposals — /api/estimate-reviews returns hours only, and only their own rows. Send to Zoho and Approve need reviewGate().ok (every discipline on the lines has an accepted review, none open); an admin can skip after a confirm. The won-deal auto-approval is not gated.",
     "Deal-breakers (2026-12-18): proposals.context.deal_breakers {picked, budget_cap, must_haves, other}; dealBreakerStatus (lib/estimator/deal-breakers.ts) is the ONE check, read by Setup's DealBreakersCard, Before you send and the Send to Zoho gate (a ticked one not met blocks the send; untick or meet it, no admin skip). Since 2026-12-21 (revision 1) sendBlockers (lib/estimator/send-checks.ts) also blocks Send to Zoho on a task the people plan cannot staff and on a required questionnaire answer still blank (not answered, assumed or skipped); frozen quotes are not judged. Esther receives them via ConfirmedAnswers.deal_breakers -> dealBreakersPrompt (+ hourly rates when a budget is ticked).",
-    "Required answers (revision 3, 2026-12-19): Generate line items opens MissingAnswersDialog for missingRequired (lib/discovery/unresolved.ts); each is answered, assumed (question.assume) or skipped after a confirm, logged in discovery.unresolved {kind, by, at}. Assumed answers print as 'to confirm' assumptions; Before you send repeats them with Esther's skipped questions (context.esther.skipped). Esther's scan questions carry affects (hours/timeline/both/neither). 'Save and finish later' stores context.esther_pending (scan + answers, never the file) on a placeholder estimate, replaced when she drafts."
+    "Required answers (revision 3, 2026-12-19): Generate line items opens MissingAnswersDialog for missingRequired (lib/discovery/unresolved.ts); each is answered, assumed (question.assume) or skipped after a confirm, logged in discovery.unresolved {kind, by, at}. Assumed answers print as 'to confirm' assumptions; Before you send repeats them with Esther's skipped questions (context.esther.skipped). Esther's scan questions carry affects (hours/timeline/both/neither). 'Save and finish later' stores context.esther_pending (step, scan, answers, constraints, pasted text) on a placeholder estimate, replaced when she drafts; the file itself goes to the private esther-documents bucket (0057) and is deleted with it.",
+    "Project constraints (2026-12-21): proposals.context.constraints (Time / Scope / Cost, [] = None) are read ONLY through constraintsOf (lib/estimator/constraints.ts). Time and Cost tick and lock the Deadline / Budget cap deal-breakers, so there is one deadline, one budget and one Send to Zoho block. Conflicts come from the actual plan and price (checkConstraints); alternatives apply only on a click, and changing a fixed deadline, budget or scope needs a logged client approval (context.constraint_changes). Scope without every requirement blocks line items and Esther reading the document, with no override.",
+    "Can it be done at all (2026-12-29): lib/estimator/feasibility.ts runs what-if quotes through the app's own pricing and people plan. Below the floor (the smallest job) nothing starts and there is no override; above it but under 7 working days (RUSH_WORKING_DAYS) the coordinator must tick that it is a rush job; Esther's rough range (scan.rough_hours, +/-30%) stops her before the questions when even the low end misses, unless the coordinator ticks Continue anyway. The same document and note are never read twice.",
+    "Risks and assumptions are confirmed before every build (Esther's draft and Generate line items) and logged with the list that was shown: context.esther.review_ack / discovery.review_ack. A changed list needs a fresh tick (reviewKey). Esther's answers are worded as finished quote sentences (lib/esther/estimate/statements.ts), never question + answer."
   ],
   "permissionsMatrix": {
     "columns": [

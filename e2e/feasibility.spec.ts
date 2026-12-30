@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-import { checkFeasibility, floorOf, outlookOf, whatIfQuote, type WhatIfInput } from "../lib/estimator/feasibility";
+import { checkFeasibility, floorOf, isRush, outlookOf, rushBefore, whatIfQuote, type WhatIfInput } from "../lib/estimator/feasibility";
 import { constraintAnswersMissing } from "../lib/estimator/constraints";
-import { estherPreRunReview } from "../lib/estimator/pre-run-review";
+import { constraintRisks, estherPreRunReview } from "../lib/estimator/pre-run-review";
 import { DEFAULT_HOURLY_RATES } from "../lib/pricing/hourly-rates";
 import type { ClientQuote } from "../types/proposal.types";
 
@@ -62,4 +62,16 @@ test("going on anyway is on the list the coordinator confirms", () => {
     outlook: ["It can't be live by Jan 2, 2027."],
   });
   expect(r.risks).toContain("Rough estimate: It can't be live by Jan 2, 2027.");
+});
+
+test("under 7 working days is a rush job: weekends and holidays don't count", () => {
+  // Thu Dec 31 2026: Jan 1 is a holiday, so 7 working days is Tue Jan 12.
+  const before = rushBefore(new Date(2026, 11, 31));
+  expect(before).toBe("2027-01-12");
+  expect(isRush("2027-01-11", before)).toBe(true);
+  expect(isRush("2027-01-12", before)).toBe(false);
+  expect(isRush("", before)).toBe(false);
+  expect(isRush("2027-01-11", null)).toBe(false); // team not loaded: no verdict
+  expect(constraintRisks(["time"], { deadline: "2027-01-11", rushBefore: before })[0]).toContain("Rush job");
+  expect(constraintRisks(["time"], { deadline: "2027-01-12", rushBefore: before }).join()).not.toContain("Rush job");
 });

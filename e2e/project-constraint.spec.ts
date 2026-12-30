@@ -340,6 +340,11 @@ test.describe("live", () => {
     await expect(dialog.getByTestId("deadline-past")).toBeVisible();
     await expect(dialog.getByTestId("constraint-missing")).toContainText("a deadline that hasn't passed");
     await expect(dialog.getByRole("button", { name: /create and open/i })).toBeDisabled();
+    // The first possible day is a rush job: it waits for the tick.
+    await dialog.getByLabel("Client's deadline").fill((await dialog.getByLabel("Client's deadline").getAttribute("min"))!);
+    await expect(dialog.getByTestId("constraint-missing")).toContainText("rush job");
+    await dialog.getByTestId("deadline-rush").getByRole("checkbox").click();
+    await expect(dialog.getByTestId("constraint-missing")).not.toContainText("rush job");
     await dialog.getByLabel("Client's deadline").fill("2035-06-29");
     await dialog.getByLabel("Client's budget").fill("50000");
     await dialog.getByRole("radio", { name: /^yes$/i }).click();
